@@ -1,6 +1,6 @@
 from django.contrib import admin
 from import_export import resources
-from import_export.admin import ImportExportModelAdmin
+from import_export.admin import ExportMixin
 from .models import (
     Producto,
     Ubicacion,
@@ -13,18 +13,39 @@ from .models import (
 class ProductoResource(resources.ModelResource):
     class Meta:
         model = Producto
-        fields = ('codigo_barras', 'descripcion', 'stock_teorico', 'ubicacion')
-        export_order = ('codigo_barras', 'descripcion', 'stock_teorico', 'ubicacion')
+        fields = (
+            'codigo_barras',
+            'numero_articulo',
+            'descripcion',
+            'stock_teorico',
+            'precio_articulo',
+            'ubicacion',
+            'estado',
+        )
+        export_order = (
+            'codigo_barras',
+            'numero_articulo',
+            'descripcion',
+            'stock_teorico',
+            'precio_articulo',
+            'ubicacion',
+            'estado',
+        )
+        # Sin import_id_fields para evitar sobreescribir registros históricos
+        # con códigos de barras repetidos.
 
 @admin.register(Producto)
-class ProductoAdmin(ImportExportModelAdmin):
+class ProductoAdmin(ExportMixin, admin.ModelAdmin):
     resource_class = ProductoResource
 
     list_display = (
         'codigo_barras',
+        'numero_articulo',
         'descripcion',
         'stock_teorico',
-        'ubicacion'
+        'precio_articulo',
+        'ubicacion',
+        'estado',
     )
 
     search_fields = (
@@ -36,8 +57,14 @@ class ProductoAdmin(ImportExportModelAdmin):
     )
 
     list_filter = (
+        'estado',
         'ubicacion',
     )
+
+    def has_delete_permission(self, request, obj=None):
+        # Los productos no se pueden eliminar desde el administrador.
+        return False
+
 
 @admin.register(Ubicacion)
 class UbicacionAdmin(admin.ModelAdmin):
@@ -68,17 +95,20 @@ class UbicacionAdmin(admin.ModelAdmin):
         'nivel'
     )
 
+
 @admin.register(SesionInventario)
 class SesionInventarioAdmin(admin.ModelAdmin):
     list_display = ('nombre', 'estado', 'fecha_inicio', 'fecha_fin', 'creado_por')
     list_filter = ('estado', 'fecha_inicio')
     search_fields = ('nombre',)
 
+
 @admin.register(ConteoDetalle)
 class ConteoDetalleAdmin(admin.ModelAdmin):
     list_display = ('sesion', 'producto', 'cantidad', 'fecha_conteo', 'usuario')
     list_filter = ('sesion', 'fecha_conteo')
     search_fields = ('producto__descripcion', 'producto__codigo_barras', 'usuario__username')
+
 
 @admin.register(Novedad)
 class NovedadAdmin(admin.ModelAdmin):

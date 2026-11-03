@@ -1,3 +1,4 @@
+
 from django.db import models
 from django.conf import settings
 
@@ -52,7 +53,7 @@ class ConteoDetalle(models.Model):
 
     sesion = models.ForeignKey(
         SesionInventario,
-        on_delete=models.CASCADE,
+        on_delete=models.PROTECT,
         related_name='conteos'
     )
 
@@ -79,7 +80,7 @@ class ConteoDetalle(models.Model):
         constraints = [
             models.UniqueConstraint(
                 fields=['sesion', 'producto'],
-                name='unique_conteo_sesion_producto'
+                name='unique_conteo_sesion_producto',
             ),
         ]
         indexes = [

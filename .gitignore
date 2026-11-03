@@ -1,46 +1,54 @@
-# =========================================================
+
 # SECRETOS Y VARIABLES DE ENTORNO
-# =========================================================
 .env
 .env.*
 !.env.example
 
-# =========================================================
-# BASES DE DATOS LOCALES Y RESPALDOS
-# =========================================================
-db.sqlite3
+# BASES DE DATOS Y RESPALDOS
 *.sqlite3
+*.sqlite3-journal
+*.db
 *.sql
 *.dump
 *.bak
+*.backup
+backup_*
+respaldos/
+respaldo_limpieza/
 
-# =========================================================
+# ARCHIVOS DE DATOS E INVENTARIOS
+*.xlsx
+*.xls
+*.csv
+
 # PYTHON
-# =========================================================
 __pycache__/
 *.py[cod]
 *$py.class
 
-# =========================================================
-# DJANGO / LOGS / TEMPORALES
-# =========================================================
+# DJANGO Y LOGS
 *.log
-*.tmp
+local_settings.py
+staticfiles/
 
-# =========================================================
 # ENTORNOS VIRTUALES
-# =========================================================
 venv/
 .venv/
 env/
 
-# =========================================================
 # IDE
-# =========================================================
 .vscode/
 .idea/
 
-# =========================================================
-# ARCHIVOS DE RESPALDO
-# =========================================================
-backup_*
+# TEMPORALES
+*.tmp
+*.temp
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# PRUEBAS Y COBERTURA
+.coverage
+htmlcov/
+.pytest_cache/

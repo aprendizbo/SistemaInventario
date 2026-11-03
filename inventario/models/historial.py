@@ -1,6 +1,8 @@
+
 from django.db import models
 
 from .bases import BaseInventario
+from .producto import Producto
 
 
 class HistorialProducto(models.Model):
@@ -9,6 +11,17 @@ class HistorialProducto(models.Model):
         BaseInventario,
         on_delete=models.PROTECT,
         related_name='productos'
+    )
+
+    # Referencia al producto original.
+    # Se permite NULL para conservar los registros históricos
+    # creados antes de incorporar esta relación.
+    producto = models.ForeignKey(
+        Producto,
+        on_delete=models.PROTECT,
+        related_name='registros_historial',
+        null=True,
+        blank=True
     )
 
     codigo_barras = models.CharField(
@@ -58,6 +71,13 @@ class HistorialProducto(models.Model):
     )
 
     class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['base', 'producto'],
+                name='unique_historial_producto_base'
+            )
+        ]
+
         indexes = [
             models.Index(
                 fields=['base', 'codigo_barras']

@@ -12,6 +12,14 @@ class TransferenciaInventario(models.Model):
         related_name='transferencias'
     )
 
+    base = models.ForeignKey(
+        'inventario.BaseInventario',
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name='transferencias_inventario'
+    )
+
     cantidad = models.PositiveIntegerField()
 
     ubicacion_origen = models.ForeignKey(

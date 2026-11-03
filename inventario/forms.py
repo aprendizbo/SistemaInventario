@@ -6,8 +6,10 @@ class ProductoForm(forms.ModelForm):
         model = Producto
         fields = [
             'codigo_barras',
+            'numero_articulo',
             'descripcion',
             'stock_teorico',
+            'precio_articulo',
             'ubicacion'
         ]
         widgets = {
@@ -27,6 +29,29 @@ class ProductoForm(forms.ModelForm):
                 'class': 'w-full bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg focus:ring-boccherini-blue focus:border-boccherini-blue block p-2.5'
             }),
         }
+
+    def clean_codigo_barras(self):
+        codigo = self.cleaned_data.get('codigo_barras', '').strip()
+        if not codigo:
+            raise forms.ValidationError(
+                'El código de barras es obligatorio.'
+            )
+
+        productos = Producto.objects.filter(
+            codigo_barras=codigo,
+            estado='ACTIVO'
+        )
+
+        if self.instance and self.instance.pk:
+            productos = productos.exclude(pk=self.instance.pk)
+
+        if productos.exists():
+            raise forms.ValidationError(
+                'Ya existe un producto activo con este código de barras.'
+            )
+
+        return codigo
+
 
 class UbicacionForm(forms.ModelForm):
 
@@ -101,6 +126,12 @@ class UbicacionForm(forms.ModelForm):
         return cleaned_data
 
 class TransferenciaInventarioForm(forms.ModelForm):
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['producto'].queryset = Producto.objects.filter(
+            estado='ACTIVO'
+        ).order_by('descripcion')
 
     class Meta:
         model = TransferenciaInventario

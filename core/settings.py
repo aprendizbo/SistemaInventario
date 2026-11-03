@@ -52,7 +52,7 @@ ROOT_URLCONF = 'core.urls'
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [BASE_DIR / 'templates'], 
+        'DIRS': [BASE_DIR / 'templates'],
         'APP_DIRS': True,
         'OPTIONS': {
             'context_processors': [
@@ -78,6 +78,9 @@ DATABASES = {
         'OPTIONS': {
             'init_command': "SET sql_mode='STRICT_TRANS_TABLES'",
         },
+        'TEST': {
+            'NAME': 'test_sistema_inventario_db',
+        },
     }
 }
 
@@ -98,8 +101,8 @@ STATIC_URL = '/static/'
 STATICFILES_DIRS = [BASE_DIR / 'static']
 
 # RUTAS DE AUTENTICACIÓN
-LOGIN_URL = '/inventario/login/'  
-LOGIN_REDIRECT_URL = '/inventario/sesiones/'  
+LOGIN_URL = '/inventario/login/'
+LOGIN_REDIRECT_URL = '/inventario/sesiones/'
 LOGOUT_REDIRECT_URL = '/inventario/login/'
 
 # =========================================================

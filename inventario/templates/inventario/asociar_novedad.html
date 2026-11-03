@@ -5,74 +5,99 @@
 {% block content %}
 <div class="max-w-2xl mx-auto py-4">
     <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-        
-        <!-- ENCABEZADO -->
+
         <div class="bg-[#0A192F] px-6 py-5 border-b border-slate-700">
             <div class="flex items-center gap-3">
                 <i data-lucide="link" class="w-5 h-5 text-slate-300"></i>
                 <div>
                     <h3 class="text-white font-bold text-lg">Enlazar Código de Barras</h3>
-                    <p class="text-[11px] text-slate-400 mt-0.5">Asocia un código leído no registrado a un producto ya existente.</p>
+                    <p class="text-[11px] text-slate-400 mt-0.5">
+                        Asociar un producto existente a la base actual.
+                    </p>
                 </div>
             </div>
         </div>
-        
+
         <div class="p-6 space-y-6">
-            
-            <!-- DETALLES DE LA CAPTURA -->
+
+            {% if messages %}
+            <div class="space-y-2">
+                {% for message in messages %}
+                <div class="p-3 rounded-lg text-xs font-semibold
+                    {% if message.tags == 'error' %}
+                    bg-rose-50 text-rose-700 border border-rose-200
+                    {% else %}
+                    bg-emerald-50 text-emerald-700 border border-emerald-200
+                    {% endif %}">
+                    {{ message }}
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
             <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 text-sm shadow-sm">
-                <p class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-3">Detalles de la captura:</p>
-                
+                <p class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-3">
+                    Detalles de la captura
+                </p>
+
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 font-medium text-slate-700">
                     <div class="flex flex-col gap-1.5">
-                        <span class="text-[11px] text-slate-400">Código Detectado:</span>
-                        <span class="font-mono font-bold text-slate-900 bg-white border border-slate-200 px-2.5 py-1.5 rounded-lg w-fit flex items-center gap-2 shadow-sm">
-                            <i data-lucide="barcode" class="w-4 h-4 text-slate-400"></i>
-                            {{ novedad.codigo_barras_detectado }}
+                        <span class="text-[11px] text-slate-400">Código detectado:</span>
+                        <span class="font-mono font-bold text-slate-900 bg-white border border-slate-200 px-2.5 py-1.5 rounded-lg w-fit">
+                            {{ novedad.codigo_barras_detectado|default:"Sin código" }}
                         </span>
                     </div>
-                    
+
                     <div class="flex flex-col gap-1.5">
-                        <span class="text-[11px] text-slate-400">Cantidad Leída:</span>
-                        <span class="font-bold text-[#2563EB] bg-blue-50 border border-blue-100 px-2.5 py-1.5 rounded-lg w-fit flex items-center gap-2 shadow-sm">
-                            <i data-lucide="layers" class="w-4 h-4 text-blue-400"></i>
+                        <span class="text-[11px] text-slate-400">Cantidad leída:</span>
+                        <span class="font-bold text-[#2563EB] bg-blue-50 border border-blue-100 px-2.5 py-1.5 rounded-lg w-fit">
                             {{ novedad.cantidad }} und.
                         </span>
                     </div>
                 </div>
             </div>
 
-            <!-- FORMULARIO -->
             <form method="POST" class="space-y-6 m-0">
                 {% csrf_token %}
-                
+
                 <div>
-                    <label class="block text-slate-700 font-bold text-xs uppercase tracking-wider mb-2">Seleccione el Producto Destino:</label>
+                    <label class="block text-slate-700 font-bold text-xs uppercase tracking-wider mb-2">
+                        Seleccione el producto destino
+                    </label>
+
                     <div class="relative">
-                        <select name="producto_id" required class="w-full bg-white border border-slate-300 rounded-xl p-3.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:border-[#2563EB] text-slate-700 shadow-sm transition-all appearance-none pr-10">
-                            <option value="">-- Seleccione un artículo del maestro --</option>
+                        <select name="producto_id" required
+                                class="w-full bg-white border border-slate-300 rounded-xl p-3.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#2563EB] text-slate-700 shadow-sm appearance-none pr-10">
+                            <option value="">-- Seleccione un artículo --</option>
                             {% for producto in productos %}
-                            <option value="{{ producto.id }}">{{ producto.descripcion }} (Código Actual: {{ producto.codigo_barras }})</option>
+                            <option value="{{ producto.id }}">
+                                {{ producto.descripcion }} (Código maestro: {{ producto.codigo_barras }})
+                            </option>
                             {% endfor %}
                         </select>
                         <i data-lucide="chevron-down" class="absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none"></i>
                     </div>
-                    
+
                     <div class="mt-4 flex items-start gap-2 bg-blue-50/50 p-3.5 rounded-lg border border-blue-100">
-                        <i data-lucide="lightbulb" class="w-4 h-4 text-amber-500 shrink-0 mt-0.5"></i>
+                        <i data-lucide="shield-check" class="w-4 h-4 text-blue-600 shrink-0 mt-0.5"></i>
                         <p class="text-[11px] text-slate-600 leading-relaxed">
-                            **Nota:** Al confirmar, el código de barras del producto seleccionado cambiará por el código huérfano y sus cantidades serán contabilizadas de inmediato en la sesión.
+                            <strong>Importante:</strong> el código original del producto maestro no cambiará.
+                            El código detectado se registrará en la asociación de esta base y la cantidad
+                            se incorporará al conteo de la sesión.
                         </p>
                     </div>
                 </div>
 
-                <!-- ACCIONES -->
                 <div class="flex items-center justify-end gap-3 border-t border-slate-100 pt-5">
-                    <a href="{% url 'inventario:lista_novedades' %}" class="px-4 py-2.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold rounded-xl text-sm transition-colors shadow-sm text-center">
+                    <a href="{% url 'inventario:lista_novedades' %}"
+                       class="px-4 py-2.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold rounded-xl text-sm shadow-sm">
                         Cancelar
                     </a>
-                    <button type="submit" class="px-5 py-2.5 bg-[#2563EB] hover:bg-blue-700 text-white font-bold rounded-xl text-sm transition-colors shadow-sm flex items-center justify-center gap-2 border-0 cursor-pointer">
-                        Confirmar y Enlazar <i data-lucide="link-2" class="w-4 h-4"></i>
+
+                    <button type="submit"
+                            class="px-5 py-2.5 bg-[#2563EB] hover:bg-blue-700 text-white font-bold rounded-xl text-sm shadow-sm flex items-center gap-2">
+                        Confirmar y enlazar
+                        <i data-lucide="link-2" class="w-4 h-4"></i>
                     </button>
                 </div>
             </form>

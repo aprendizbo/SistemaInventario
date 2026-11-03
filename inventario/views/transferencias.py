@@ -5,10 +5,12 @@ from django.shortcuts import redirect, render
 
 from inventario.forms import TransferenciaInventarioForm
 from inventario.models import (
+    BaseInventario,
     MovimientoInventario,
     Producto,
     TransferenciaInventario,
     StockUbicacion,
+    Ubicacion,
 )
 
 
@@ -22,122 +24,162 @@ def registrar_transferencia(request):
         if form.is_valid():
 
             try:
-
                 with transaction.atomic():
+
+                    # 1. BLOQUEAR Y OBTENER LA BASE ACTIVA (Orden correcto: primero la base)
+                    base_activa = (
+                        BaseInventario.objects
+                        .select_for_update()
+                        .filter(
+                            estado='ACTIVA',
+                            conciliacion_aplicada=False,
+                            fecha_cierre__isnull=True
+                        )
+                        .order_by('-id')
+                        .first()
+                    )
+
+                    if not base_activa:
+                        form.add_error(
+                            None,
+                            'No hay una base de inventario activa y sin conciliar disponible.'
+                        )
+                        return render(
+                            request,
+                            'inventario/transferencias.html',
+                            {'form': form}
+                        )
 
                     transferencia = form.save(commit=False)
                     transferencia.usuario = request.user
+                    transferencia.base = base_activa  # VINCULAR A LA BASE ACTIVA
 
                     producto_id = transferencia.producto_id
                     cantidad = transferencia.cantidad
-                    origen = transferencia.ubicacion_origen
-                    destino = transferencia.ubicacion_destino
+                    origen_id = transferencia.ubicacion_origen_id
+                    destino_id = transferencia.ubicacion_destino_id
 
-                    # ==================================================
-                    # BLOQUEAR PRODUCTO
-                    # ==================================================
-
+                    # 2. Bloquear primero el producto.
                     producto = (
                         Producto.objects
                         .select_for_update()
                         .get(pk=producto_id)
                     )
 
-                    # ==================================================
-                    # VALIDACIÓN 1: CANTIDAD
-                    # ==================================================
+                    if producto.estado != 'ACTIVO':
+                        form.add_error(
+                            'producto',
+                            'No se pueden transferir productos archivados.'
+                        )
+                        return render(
+                            request,
+                            'inventario/transferencias.html',
+                            {'form': form}
+                        )
 
+                    # 3. Validar cantidad.
                     if cantidad <= 0:
-
                         form.add_error(
                             'cantidad',
                             'La cantidad a transferir debe ser mayor que cero.'
                         )
-
                         return render(
                             request,
                             'inventario/transferencias.html',
                             {'form': form}
                         )
 
-                    # ==================================================
-                    # VALIDACIÓN 2: ORIGEN Y DESTINO DIFERENTES
-                    # ==================================================
-
-                    if origen == destino:
-
+                    # 4. Validar que las ubicaciones sean diferentes.
+                    if origen_id == destino_id:
                         form.add_error(
                             'ubicacion_destino',
                             'La ubicación de origen y destino deben ser diferentes.'
                         )
-
                         return render(
                             request,
                             'inventario/transferencias.html',
                             {'form': form}
                         )
 
-                    # ==================================================
-                    # STOCK ANTES DE LA TRANSFERENCIA
-                    # ==================================================
+                    # 5. Bloquear ambas ubicaciones en orden de ID.
+                    ubicaciones = list(
+                        Ubicacion.objects
+                        .select_for_update()
+                        .filter(
+                            pk__in=[origen_id, destino_id],
+                            activa=True
+                        )
+                        .order_by('pk')
+                    )
 
-                    stock_anterior = producto.stock_teorico
+                    ubicaciones_por_id = {
+                        ubicacion.pk: ubicacion
+                        for ubicacion in ubicaciones
+                    }
 
-                    # ==================================================
-                    # BUSCAR Y BLOQUEAR STOCK DE ORIGEN
-                    # ==================================================
+                    if len(ubicaciones_por_id) != 2:
+                        form.add_error(
+                            None,
+                            'Una de las ubicaciones seleccionadas no existe '
+                            'o se encuentra inactiva.'
+                        )
+                        return render(
+                            request,
+                            'inventario/transferencias.html',
+                            {'form': form}
+                        )
 
-                    stock_origen = (
+                    origen = ubicaciones_por_id[origen_id]
+                    destino = ubicaciones_por_id[destino_id]
+
+                    # 6. Bloquear los stocks existentes en orden de ubicación.
+                    stocks = list(
                         StockUbicacion.objects
                         .select_for_update()
                         .filter(
                             producto=producto,
-                            ubicacion=origen
+                            ubicacion_id__in=[origen_id, destino_id]
                         )
-                        .first()
+                        .order_by('ubicacion_id')
                     )
 
-                    # ==================================================
-                    # VALIDACIÓN 3: EXISTENCIA EN ORIGEN
-                    # ==================================================
+                    stocks_por_ubicacion = {
+                        stock.ubicacion_id: stock
+                        for stock in stocks
+                    }
+
+                    stock_origen = stocks_por_ubicacion.get(origen_id)
 
                     if not stock_origen:
-
                         form.add_error(
                             'ubicacion_origen',
-                            'El producto no tiene stock registrado en la ubicación de origen.'
+                            'El producto no tiene stock registrado '
+                            'en la ubicación de origen.'
                         )
-
                         return render(
                             request,
                             'inventario/transferencias.html',
                             {'form': form}
                         )
 
-                    # ==================================================
-                    # VALIDACIÓN 4: STOCK SUFICIENTE
-                    # ==================================================
-
+                    # 7. Validar disponibilidad en origen.
                     if cantidad > stock_origen.cantidad:
-
                         form.add_error(
                             'cantidad',
                             f'No hay stock suficiente en la ubicación de origen. '
                             f'Stock disponible: {stock_origen.cantidad}.'
                         )
-
                         return render(
                             request,
                             'inventario/transferencias.html',
                             {'form': form}
                         )
 
-                    # ==================================================
-                    # DESCONTAR ORIGEN
-                    # ==================================================
+                    # 8. Guardar el stock general anterior.
+                    stock_anterior = producto.stock_teorico
 
+                    # 9. Descontar unidades del origen.
                     stock_origen.cantidad -= cantidad
-
                     stock_origen.save(
                         update_fields=[
                             'cantidad',
@@ -145,34 +187,18 @@ def registrar_transferencia(request):
                         ]
                     )
 
-                    # ==================================================
-                    # BUSCAR / CREAR DESTINO
-                    # ==================================================
-
-                    stock_destino = (
-                        StockUbicacion.objects
-                        .select_for_update()
-                        .filter(
-                            producto=producto,
-                            ubicacion=destino
-                        )
-                        .first()
-                    )
+                    # 10. Obtener o crear el stock del destino.
+                    stock_destino = stocks_por_ubicacion.get(destino_id)
 
                     if not stock_destino:
-
                         stock_destino = StockUbicacion.objects.create(
                             producto=producto,
                             ubicacion=destino,
                             cantidad=0
                         )
 
-                    # ==================================================
-                    # SUMAR DESTINO
-                    # ==================================================
-
+                    # 11. Sumar unidades al destino.
                     stock_destino.cantidad += cantidad
-
                     stock_destino.save(
                         update_fields=[
                             'cantidad',
@@ -180,17 +206,12 @@ def registrar_transferencia(request):
                         ]
                     )
 
-                    # ==================================================
-                    # GUARDAR TRANSFERENCIA
-                    # ==================================================
-
+                    # 12. Guardar la transferencia.
                     transferencia.save()
 
-                    # ==================================================
-                    # REGISTRAR EN KARDEX
-                    # ==================================================
-
+                    # 13. Registrar el movimiento en el Kardex vinculado a la base.
                     MovimientoInventario.objects.create(
+                        base=base_activa, # VINCULAR A LA BASE ACTIVA
                         producto=producto,
                         tipo='TRANSFERENCIA',
                         cantidad=cantidad,
@@ -211,27 +232,34 @@ def registrar_transferencia(request):
                     f'{origen} a {destino}.'
                 )
 
-                return redirect(
-                    'inventario:lista_transferencias'
+                return redirect('inventario:lista_transferencias')
+
+            except Producto.DoesNotExist:
+                messages.error(
+                    request,
+                    'El producto seleccionado ya no está disponible.'
+                )
+
+            except Ubicacion.DoesNotExist:
+                messages.error(
+                    request,
+                    'Una de las ubicaciones seleccionadas ya no está disponible.'
                 )
 
             except Exception as e:
-
                 messages.error(
                     request,
-                    f'No se pudo realizar la transferencia: {e}'
+                    f'No se pudo realizar la transferencia: {str(e)}. '
+                    'No se guardaron cambios. Verifica los datos e inténtalo nuevamente.'
                 )
 
     else:
-
         form = TransferenciaInventarioForm()
 
     return render(
         request,
         'inventario/transferencias.html',
-        {
-            'form': form
-        }
+        {'form': form}
     )
 
 
@@ -246,7 +274,6 @@ def lista_transferencias(request):
             'ubicacion_destino',
             'usuario',
         )
-        .all()
         .order_by('-id')
     )
 

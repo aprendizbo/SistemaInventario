@@ -4,28 +4,29 @@
 
 {% block content %}
 <div class="max-w-[1400px] w-full mx-auto space-y-6 pb-12">
-    
-    <!-- ================= ENCABEZADO ================= -->
+
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
         <div>
             <h2 class="text-2xl font-bold text-slate-900 flex items-center gap-2">
                 <i data-lucide="alert-triangle" class="w-7 h-7 text-amber-500"></i>
                 Novedades en Bodega
             </h2>
-            <p class="text-sm text-slate-500 mt-1">Registros de códigos de barras escaneados que no existen en el maestro de productos.</p>
+            <p class="text-sm text-slate-500 mt-1">
+                Códigos de barras escaneados que no están asociados a la base actual.
+            </p>
         </div>
     </div>
 
-    <!-- ================= MENSAJES DJANGO ================= -->
     {% if messages %}
     <div class="space-y-3">
         {% for message in messages %}
         <div class="p-4 rounded-xl text-xs font-semibold flex items-center gap-2 shadow-sm
-            {% if message.tags == 'error' %} bg-rose-50 text-rose-800 border border-rose-200 {% else %} bg-[#E6F7F0] text-emerald-800 border border-[#A3E6CD] {% endif %}">
+            {% if message.tags == 'error' %}bg-rose-50 text-rose-800 border border-rose-200
+            {% else %}bg-[#E6F7F0] text-emerald-800 border border-[#A3E6CD]{% endif %}">
             {% if message.tags == 'error' %}
-                <i data-lucide="alert-circle" class="w-4 h-4 text-rose-600"></i>
+                <i data-lucide="alert-circle" class="w-4 h-4"></i>
             {% else %}
-                <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600"></i>
+                <i data-lucide="check-circle-2" class="w-4 h-4"></i>
             {% endif %}
             <span>{{ message }}</span>
         </div>
@@ -33,74 +34,98 @@
     </div>
     {% endif %}
 
-    <!-- ================= TABLA DE NOVEDADES ================= -->
     <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-        
+
         <div class="bg-[#0A192F] px-6 py-4 flex items-center justify-between border-b border-slate-700">
             <h3 class="text-white font-bold text-sm tracking-wide flex items-center gap-2">
-                <i data-lucide="barcode" class="w-4 h-4 text-slate-300"></i> Códigos Huérfanos Capturados
+                <i data-lucide="barcode" class="w-4 h-4 text-slate-300"></i>
+                Códigos pendientes de resolución
             </h3>
+            <span class="text-xs text-slate-300">
+                {{ novedades|length }} pendientes
+            </span>
         </div>
 
         <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse min-w-[900px]">
+            <table class="w-full text-left border-collapse min-w-[1050px]">
                 <thead>
                     <tr class="bg-slate-50 border-b border-slate-200 text-[10px] font-bold text-slate-500 uppercase tracking-wider">
                         <th class="px-6 py-4">Sesión</th>
-                        <th class="px-6 py-4">Código Escaneado</th>
-                        <th class="px-6 py-4 text-center">Cant.</th>
+                        <th class="px-6 py-4">Código escaneado</th>
+                        <th class="px-6 py-4 text-center">Cantidad</th>
                         <th class="px-6 py-4">Auditor</th>
-                        <th class="px-6 py-4 text-center">Acciones de Resolución</th>
+                        <th class="px-6 py-4 text-center">Acciones</th>
                     </tr>
                 </thead>
+
                 <tbody class="divide-y divide-slate-100 text-sm">
                     {% for novedad in novedades %}
                     <tr class="hover:bg-slate-50 transition-colors">
-                        
-                        <!-- SESIÓN -->
+
                         <td class="px-6 py-4 font-bold text-slate-800 text-xs">
                             {{ novedad.sesion.nombre }}
                         </td>
-                        
-                        <!-- CÓDIGO DETECTADO -->
+
                         <td class="px-6 py-4">
                             <span class="font-mono font-bold text-amber-900 bg-amber-50 px-2.5 py-1 rounded-lg border border-amber-200 inline-flex items-center gap-1.5 text-xs">
-                                <i data-lucide="scan" class="w-3.5 h-3.5 text-amber-600"></i>
-                                {{ novedad.codigo_barras_detectado }}
+                                <i data-lucide="scan" class="w-3.5 h-3.5"></i>
+                                {{ novedad.codigo_barras_detectado|default:"Sin código" }}
                             </span>
                         </td>
-                        
-                        <!-- CANTIDAD -->
+
                         <td class="px-6 py-4 text-center">
-                            <span class="font-black text-slate-800 text-base">{{ novedad.cantidad }}</span>
+                            <span class="font-black text-slate-800 text-base">
+                                {{ novedad.cantidad }}
+                            </span>
                         </td>
-                        
-                        <!-- AUDITOR -->
+
                         <td class="px-6 py-4 text-slate-600 font-semibold text-xs whitespace-nowrap">
                             <i data-lucide="user" class="w-3.5 h-3.5 inline-block mr-0.5 align-text-bottom text-slate-400"></i>
                             {{ novedad.usuario.username }}
                         </td>
-                        
-                        <!-- ACCIONES -->
+
                         <td class="px-6 py-4">
                             <div class="flex items-center justify-center gap-2">
-                                <a href="{% url 'inventario:asociar_novedad' novedad.id %}" class="inline-flex items-center justify-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-3 py-1.5 rounded-lg text-xs transition-colors border border-slate-300 shadow-sm whitespace-nowrap">
-                                    <i data-lucide="link" class="w-3.5 h-3.5 text-slate-500"></i> Enlazar
+
+                                <a href="{% url 'inventario:asociar_novedad' novedad.id %}"
+                                   class="inline-flex items-center justify-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-3 py-1.5 rounded-lg text-xs transition-colors border border-slate-300 shadow-sm whitespace-nowrap">
+                                    <i data-lucide="link" class="w-3.5 h-3.5"></i>
+                                    Enlazar
                                 </a>
-                                <a href="{% url 'inventario:crear_desde_novedad' novedad.id %}" class="inline-flex items-center justify-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3 py-1.5 rounded-lg text-xs transition-colors shadow-sm whitespace-nowrap border-0">
-                                    <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> Crear Nuevo
+
+                                <a href="{% url 'inventario:crear_desde_novedad' novedad.id %}"
+                                   class="inline-flex items-center justify-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3 py-1.5 rounded-lg text-xs transition-colors shadow-sm whitespace-nowrap">
+                                    <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
+                                    Crear nuevo
                                 </a>
+
+                                <form method="POST"
+                                      action="{% url 'inventario:rechazar_novedad' novedad.id %}"
+                                      onsubmit="return confirm('¿Estás seguro de rechazar esta novedad? Se eliminará únicamente la novedad. No se eliminarán productos ni conteos existentes.');">
+                                    {% csrf_token %}
+                                    <button type="submit"
+                                            class="inline-flex items-center justify-center gap-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold px-3 py-1.5 rounded-lg text-xs transition-colors border border-rose-200 whitespace-nowrap">
+                                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                        Rechazar
+                                    </button>
+                                </form>
+
                             </div>
                         </td>
                     </tr>
+
                     {% empty %}
                     <tr>
                         <td colspan="5" class="px-6 py-16 text-center bg-slate-50/50">
                             <div class="w-16 h-16 bg-white rounded-full shadow-sm flex items-center justify-center mx-auto mb-3 text-emerald-500 border border-emerald-200">
                                 <i data-lucide="check-circle-2" class="w-8 h-8"></i>
                             </div>
-                            <strong class="block text-slate-800 text-sm mb-1">¡Sin novedades pendientes!</strong>
-                            <p class="text-xs text-slate-500">No hay códigos huérfanos por resolver en este momento.</p>
+                            <strong class="block text-slate-800 text-sm mb-1">
+                                ¡Sin novedades pendientes!
+                            </strong>
+                            <p class="text-xs text-slate-500">
+                                No hay códigos pendientes de resolución en este momento.
+                            </p>
                         </td>
                     </tr>
                     {% endfor %}

@@ -29,6 +29,11 @@ class BaseInventario(models.Model):
         default='ACTIVA'
     )
 
+    excel_importado = models.BooleanField(
+        default=False,
+        help_text='Indica si ya se importó el Excel de esta base.'
+    )
+
     creado_por = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,

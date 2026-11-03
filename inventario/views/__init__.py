@@ -1,6 +1,7 @@
-﻿from .sesiones import (
+from .sesiones import (
     panel_sesiones,
     crear_sesion,
+    modificar_nombre_sesion,
     cerrar_sesion,
     eliminar_sesion,
 )
@@ -22,10 +23,13 @@ from .novedades import (
     lista_novedades,
     asociar_novedad,
     crear_desde_novedad,
+    rechazar_novedad,
 )
 
 from .reportes import (
     exportar_conteo_csv,
+    seleccionar_base_exportar,
+    exportar_base_excel,
     conciliacion_base,
     aplicar_conciliacion_base,
 )
@@ -35,6 +39,7 @@ from .usuarios import (
     crear_usuario,
     cambiar_password_usuario,
     toggle_usuario,
+    cambiar_rol_usuario,  # <-- Función agregada
 )
 
 from .auditoria import (

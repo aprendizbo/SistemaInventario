@@ -13,6 +13,7 @@ def inventario_operativo(request):
     # Consulta base de productos
     productos = (
         Producto.objects
+        .filter(estado='ACTIVO')
         .prefetch_related(
             'stocks_por_ubicacion__ubicacion'
         )
@@ -28,7 +29,6 @@ def inventario_operativo(request):
                 )
             )
         )
-        .all()
         .order_by('descripcion')
     )
 
@@ -74,7 +74,7 @@ def inventario_operativo(request):
         # 2. Diferencia: Faltan unidades físicamente (distribuido < teórico)
         if stock_distribuido < stock_teorico:
             productos_con_diferencia += 1
-            
+
         # 3. Inconsistencia: Hay más unidades distribuidas que el teórico (distribuido > teórico)
         elif stock_distribuido > stock_teorico:
             productos_con_inconsistencia += 1

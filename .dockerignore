@@ -1,3 +1,4 @@
+
 .git
 .git/**
 .env
@@ -7,9 +8,12 @@
 __pycache__/
 *.py[cod]
 *.sqlite3
+*.sqlite3-journal
+*.db
 *.log
 *.tmp
 *.bak
+*.backup
 
 venv/
 .venv/
@@ -20,5 +24,12 @@ env/
 
 *.sql
 *.dump
+*.xlsx
+*.xls
+*.csv
 
 backup_*
+respaldos/
+respaldo_limpieza/
+
+estructura_proyecto.txt

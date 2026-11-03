@@ -1,4 +1,7 @@
+import re
+import unicodedata
 import pandas as pd
+from django.db import transaction
 
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
@@ -6,8 +9,10 @@ from django.http import HttpResponse
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.db.models import Q
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 from ..models import (
+    BaseInventario,
     Producto,
     Ubicacion,
     LogAuditoria,
@@ -27,14 +32,21 @@ def lista_productos(request):
     # Obtener la base de inventario actualmente activa
     base_activa = get_base_activa()
 
-    productos_list = (
-        Producto.objects
-        .prefetch_related(
-            'stocks_por_ubicacion__ubicacion'
+    if base_activa:
+        productos_list = (
+            Producto.objects
+            .filter(
+                estado='ACTIVO',
+                bases_historicas__base=base_activa
+            )
+            .prefetch_related(
+                'stocks_por_ubicacion__ubicacion'
+            )
+            .distinct()
+            .order_by('-id')
         )
-        .all()
-        .order_by('-id')
-    )
+    else:
+        productos_list = Producto.objects.none()
 
     if query:
         productos_list = productos_list.filter(
@@ -60,6 +72,20 @@ def lista_productos(request):
 
 @login_required
 def importar_productos(request):
+    if request.method == 'POST' and request.FILES.get('archivo_excel'):
+        base_activa = get_base_activa()
+        if base_activa and (
+            base_activa.excel_importado
+            or BaseProducto.objects.filter(base=base_activa).exists()
+        ):
+            messages.error(
+                request,
+                'No se puede importar el Excel en esta base porque ya fue '
+                'importada o contiene productos asociados. Cree una base '
+                'nueva y vacía para realizar otra importación.'
+            )
+            return redirect('inventario:lista_productos')
+
     if request.method != 'POST' or not request.FILES.get('archivo_excel'):
         return render(
             request,
@@ -125,12 +151,14 @@ def importar_productos(request):
         elif nombre_archivo.endswith('.ods'):
             df = pd.read_excel(
                 excel_file,
-                engine='odf'
+                engine='odf',
+                dtype=str
             )
 
         else:
             df = pd.read_excel(
-                excel_file
+                excel_file,
+                dtype=str
             )
 
         # ============================================================
@@ -144,152 +172,66 @@ def importar_productos(request):
             return redirect('inventario:lista_productos')
 
         # ============================================================
-        # 5. NORMALIZAR NOMBRES DE COLUMNAS
+        # 5. VALIDAR LAS CINCO COLUMNAS EXACTAS Y EN ORDEN
         # ============================================================
-        def normalizar_texto(valor):
-            if pd.isna(valor):
-                return ''
+        def normalizar_encabezado(valor):
+            texto = unicodedata.normalize("NFKD", str(valor))
+            texto = "".join(c for c in texto if not unicodedata.combining(c))
+            texto = texto.casefold().replace("?", " ")
+            return " ".join(re.sub(r"[^a-z0-9]+", " ", texto).split())
 
-            texto = str(valor).strip().lower()
-
-            reemplazos = {
-                'á': 'a',
-                'é': 'e',
-                'í': 'i',
-                'ó': 'o',
-                'ú': 'u',
-                'ü': 'u',
-                'ñ': 'n',
-                '_': ' ',
-                '-': ' ',
-                '/': ' ',
-            }
-
-            for viejo, nuevo in reemplazos.items():
-                texto = texto.replace(viejo, nuevo)
-
-            texto = ' '.join(texto.split())
-
-            return texto
-
-        df.columns = [
-            normalizar_texto(col)
-            for col in df.columns
-        ]
-
-        # ============================================================
-        # 6. DETECTAR COLUMNAS AUTOMÁTICAMENTE
-        # ============================================================
-        equivalencias = {
-            'codigo_barras': [
-                'codigo barras',
-                'codigo de barras',
-                'codigo',
-                'cod',
-                'cod barras',
-                'barcode',
-                'ean',
-                'ean13',
-                'ean 13',
-                'upc',
-                'referencia',
-                'referencia producto',
-                'sku',
-            ],
-
-            'descripcion': [
-                'descripcion',
-                'descripcion producto',
-                'producto',
-                'nombre',
-                'nombre producto',
-                'articulo',
-                'articulo producto',
-                'detalle',
-            ],
-
-            'stock_teorico': [
-                'stock teorico',
-                'stock',
-                'cantidad',
-                'cant',
-                'existencia',
-                'existencias',
-                'inventario',
-                'cantidad teorica',
-                'cantidad esperada',
-                'saldo',
-            ],
-
-            'ubicacion': [
-                'ubicacion',
-                'ubicacion fisica',
-                'ubicacion producto',
-                'zona',
-                'sede',
-                'bodega',
-                'almacen',
-                'almacenamiento',
-                'localizacion',
-                'rack',
-            ],
+        alias_columnas = {
+            "numero de articulo": "numero",
+            "n de articulo": "numero",
+            "n articulo": "numero",
+            "descripcion del articulo": "descripcion",
+            "descripcion": "descripcion",
+            "en stock": "stock",
+            "stock teorico": "stock",
+            "stockteorico": "stock",
+            "precio de articulo": "precio",
+            "cod barras": "codigo",
+            "codigo de barras": "codigo",
         }
 
-        columnas_detectadas = {}
+        columnas_mapeadas = {}
+        for columna in df.columns:
+            canonica = alias_columnas.get(normalizar_encabezado(columna))
+            if canonica is None or canonica in columnas_mapeadas.values():
+                messages.error(
+                    request,
+                    f"Encabezado desconocido o repetido: {columna}. "
+                    "Revise las cinco columnas del archivo."
+                )
+                return redirect("inventario:lista_productos")
+            columnas_mapeadas[str(columna)] = canonica
 
-        for campo, nombres_posibles in equivalencias.items():
-            encontrada = None
-            for columna in df.columns:
-                if columna in nombres_posibles:
-                    encontrada = columna
-                    break
-
-            if encontrada:
-                columnas_detectadas[campo] = encontrada
-
-        # ============================================================
-        # 7. VALIDAR COLUMNAS OBLIGATORIAS
-        # ============================================================
-        obligatorias = {
-            'codigo_barras',
-            'descripcion',
-        }
-
-        faltantes = obligatorias - set(columnas_detectadas.keys())
-
-        if faltantes:
+        requeridas = {"codigo", "numero", "descripcion", "stock", "precio"}
+        if len(df.columns) != 5 or set(columnas_mapeadas.values()) != requeridas:
             messages.error(
                 request,
-                'No fue posible identificar las columnas obligatorias: '
-                + ', '.join(faltantes)
-                + '. '
-                'El archivo debe contener al menos código y descripción.'
+                "El archivo debe contener estas cinco columnas: "
+                "Número de artículo, Descripción del artículo, En stock, "
+                "Precio de artículo y Cod barras."
             )
-            return redirect('inventario:lista_productos')
+            return redirect("inventario:lista_productos")
 
-        # ============================================================
-        # 8. COLUMNAS OPCIONALES
-        # ============================================================
-        columna_codigo = columnas_detectadas['codigo_barras']
-        columna_descripcion = columnas_detectadas['descripcion']
+        df = df.rename(columns=columnas_mapeadas)
 
-        columna_stock = columnas_detectadas.get('stock_teorico')
-        columna_ubicacion = columnas_detectadas.get('ubicacion')
+        columna_codigo = "codigo"
+        columna_numero_articulo = "numero"
+        columna_descripcion = "descripcion"
+        columna_stock = "stock"
+        columna_precio = "precio"
 
         # ============================================================
         # 9. PREPARAR DATOS
         # ============================================================
         productos_crear = []
-        productos_actualizar = []
-
-        codigos_db = set(
-            Producto.objects.values_list(
-                'codigo_barras',
-                flat=True
-            )
-        )
 
         codigos_archivo = set()
+        stock_por_codigo = {}
+        descripcion_por_codigo = {}
 
         filas_ignoradas = 0
         filas_duplicadas = 0
@@ -327,21 +269,28 @@ def importar_productos(request):
                 continue
 
             codigos_archivo.add(codigo)
+            stock_por_codigo[codigo] = 0
+
+            # --------------------------------------------------------
+            # NÚMERO DE ARTÍCULO
+            # --------------------------------------------------------
+            numero_articulo_valor = row.get(columna_numero_articulo, '')
+            if pd.isna(numero_articulo_valor):
+                numero_articulo = ''
+            else:
+                numero_articulo = str(numero_articulo_valor).strip()
+                if numero_articulo.endswith('.0'):
+                    numero_articulo = numero_articulo[:-2]
 
             # --------------------------------------------------------
             # DESCRIPCIÓN
             # --------------------------------------------------------
-            descripcion_valor = row.get(
-                columna_descripcion,
-                ''
-            )
+            descripcion_valor = row.get(columna_descripcion, '')
 
             if pd.isna(descripcion_valor):
                 descripcion = 'Sin descripción'
             else:
-                descripcion = str(
-                    descripcion_valor
-                ).strip()
+                descripcion = str(descripcion_valor).strip()
 
             if not descripcion:
                 descripcion = 'Sin descripción'
@@ -352,168 +301,195 @@ def importar_productos(request):
             stock = 0
 
             if columna_stock:
-                stock_valor = row.get(
-                    columna_stock,
-                    0
-                )
-
+                stock_valor = row.get(columna_stock, 0)
                 try:
                     if pd.isna(stock_valor):
                         stock = 0
                     else:
-                        stock = int(
-                            float(
-                                str(stock_valor)
-                                .replace(',', '.')
-                            )
-                        )
-
+                        stock = int(float(str(stock_valor).replace(',', '.')))
                         if stock < 0:
                             stock = 0
-
                 except (ValueError, TypeError, OverflowError):
                     stock = 0
 
             # --------------------------------------------------------
-            # UBICACIÓN
+            # PRECIO: convertir al valor entero en pesos colombianos
+            # Ejemplo: 9,078.6038 -> 9078603
             # --------------------------------------------------------
-            ubicacion = None
+            precio_valor = row.get(columna_precio, '')
+            texto_precio = '' if pd.isna(precio_valor) else str(precio_valor).strip()
 
-            if columna_ubicacion:
-                ubicacion_valor = row.get(
-                    columna_ubicacion,
-                    ''
+            try:
+                if not texto_precio:
+                    raise InvalidOperation
+
+                # Conservar únicamente los dígitos.
+                digitos_precio = re.sub(r'\D', '', texto_precio)
+
+                # Eliminar el último dígito del formato original.
+                if len(digitos_precio) < 2:
+                    raise InvalidOperation
+
+                precio = Decimal(digitos_precio[:-1])
+
+                if not precio.is_finite() or precio < 0:
+                    raise InvalidOperation
+
+            except (InvalidOperation, ValueError, TypeError):
+                messages.error(
+                    request,
+                    f'Precio vacío o inválido en la fila {index + 2}: '
+                    f'{precio_valor!r}. Corrija el archivo; no se importó.'
                 )
+                return redirect('inventario:lista_productos')
 
-                if not pd.isna(ubicacion_valor):
-                    ubicacion_texto = str(
-                        ubicacion_valor
-                    ).strip()
-
-                    if ubicacion_texto:
-                        ubicacion, _ = (
-                            Ubicacion.objects.get_or_create(
-                                codigo_barras=ubicacion_texto,
-                                defaults={
-                                    'rack': ubicacion_texto,
-                                    'espacio': '',
-                                    'nivel': '',
-                                }
-                            )
-                        )
+            stock_por_codigo[codigo] = stock
+            descripcion_por_codigo[codigo] = descripcion
 
             # ========================================================
-            # 11. ACTUALIZAR PRODUCTO EXISTENTE
+            # 11. CREAR SIEMPRE UN NUEVO REGISTRO DE PRODUCTO
             # ========================================================
-            if codigo in codigos_db:
-                try:
-                    producto = Producto.objects.get(
-                        codigo_barras=codigo
-                    )
-
-                    producto.descripcion = descripcion
-                    producto.stock_teorico = stock
-                    producto.ubicacion = ubicacion
-
-                    productos_actualizar.append(
-                        producto
-                    )
-
-                except Producto.DoesNotExist:
-                    pass
-
-                except Producto.MultipleObjectsReturned:
-                    messages.warning(
-                        request,
-                        f'El código {codigo} está duplicado '
-                        f'en la base de datos.'
-                    )
-
-            # ========================================================
-            # 12. CREAR PRODUCTO NUEVO
-            # ========================================================
-            else:
-                productos_crear.append(
-                    Producto(
-                        codigo_barras=codigo,
-                        descripcion=descripcion,
-                        stock_teorico=stock,
-                        ubicacion=ubicacion,
-                    )
+            productos_crear.append(
+                Producto(
+                    codigo_barras=codigo,
+                    numero_articulo=numero_articulo,
+                    descripcion=descripcion,
+                    stock_teorico=stock,
+                    precio_articulo=precio,
+                    estado='ACTIVO',
+                    # No le pasamos ubicación por defecto.
                 )
-
-                codigos_db.add(codigo)
+            )
 
         # ============================================================
-        # 13. GUARDAR NUEVOS
+        # 12. GUARDAR IMPORTACIÓN DE FORMA SEGURA
         # ============================================================
-        if productos_crear:
+        with transaction.atomic():
+            # Bloquear la base mientras se realiza la importación.
+            # CAMBIO 1: Importación de Excel
+            base_activa = (
+                BaseInventario.objects
+                .select_for_update()
+                .filter(
+                    estado='ACTIVA',
+                    conciliacion_aplicada=False,
+                    fecha_cierre__isnull=True
+                )
+                .order_by('-id')
+                .first()
+            )
+
+            if not base_activa:
+                raise ValueError(
+                    'No existe una base de inventario activa '
+                    'disponible para importar.'
+                )
+
+            # Verificar nuevamente que la base esté vacía.
+            if (
+                base_activa.excel_importado
+                or BaseProducto.objects.filter(base=base_activa).exists()
+            ):
+                raise ValueError(
+                    'Esta base ya tiene una importación o productos asociados. '
+                    'Debe crear una base nueva y vacía.'
+                )
+
+            # No continuar si el archivo no produjo productos válidos.
+            if not productos_crear:
+                raise ValueError(
+                    'El archivo no contiene productos válidos para importar.'
+                )
+
+            # ============================================================
+            # 13. GUARDAR LOS NUEVOS PRODUCTOS
+            # ============================================================
             Producto.objects.bulk_create(
                 productos_crear,
                 batch_size=500
             )
 
-        # ============================================================
-        # 14. ACTUALIZAR EXISTENTES
-        # ============================================================
-        if productos_actualizar:
-            Producto.objects.bulk_update(
-                productos_actualizar,
-                [
-                    'descripcion',
-                    'stock_teorico',
-                    'ubicacion',
-                ],
-                batch_size=500
+            # ============================================================
+            # 14. RECUPERAR EXCLUSIVAMENTE LOS PRODUCTOS RECIÉN CREADOS
+            # ============================================================
+            ids_productos_creados = [
+                producto.id
+                for producto in productos_crear
+            ]
+
+            productos_excel = Producto.objects.filter(
+                id__in=ids_productos_creados,
+                estado='ACTIVO'
             )
 
-        # ============================================================
-        # 14.5. CREAR / ACTUALIZAR SNAPSHOT DE LA BASE ACTIVA
-        # ============================================================
-        for producto in Producto.objects.select_related('ubicacion').all():
-            BaseProducto.objects.update_or_create(
-                base=base_activa,
-                producto=producto,
-                defaults={
-                    'codigo_barras': producto.codigo_barras,
-                    'descripcion': producto.descripcion,
-                    'stock_teorico': producto.stock_teorico,
-                    'rack': producto.ubicacion.rack if producto.ubicacion else '',
-                    'espacio': producto.ubicacion.espacio if producto.ubicacion else '',
-                    'nivel': producto.ubicacion.nivel if producto.ubicacion else '',
-                }
+            productos_por_codigo = {
+                producto.codigo_barras: producto
+                for producto in productos_excel
+            }
+
+            if len(productos_por_codigo) != len(codigos_archivo):
+                raise ValueError(
+                    'No fue posible recuperar exclusivamente los productos '
+                    'recién creados para asociarlos a la base.'
+                )
+
+            # ============================================================
+            # 15. ASOCIAR LOS PRODUCTOS A LA BASE
+            # ============================================================
+            asociaciones = []
+            for codigo in codigos_archivo:
+                producto = productos_por_codigo[codigo]
+                asociaciones.append(
+                    BaseProducto(
+                        base=base_activa,
+                        producto=producto,
+                        codigo_barras=producto.codigo_barras,
+                        descripcion=descripcion_por_codigo[codigo],
+                        stock_teorico=stock_por_codigo[codigo],
+                        rack='',
+                        espacio='',
+                        nivel=''
+                    )
+                )
+
+            if asociaciones:
+                BaseProducto.objects.bulk_create(asociaciones, batch_size=500)
+
+            # ============================================================
+            # 15. AUDITORÍA Y ACTUALIZACIÓN DE ESTADO
+            # ============================================================
+
+            # Marcar la base para que no permita más importaciones de Excel
+            base_activa.excel_importado = True
+            base_activa.save(update_fields=['excel_importado'])
+
+            LogAuditoria.objects.create(
+                usuario=request.user,
+                accion='IMPORTAR',
+                modelo='Producto',
+                descripcion=(
+                    'Importación de productos. '
+                    f'Archivo: {excel_file.name}. '
+                    f'Base: {base_activa.nombre}. '
+                    f'Creados: {len(productos_crear)}. '
+                    f'Actualizados: 0. '
+                    f'Filas ignoradas: {filas_ignoradas}. '
+                    f'Duplicados: {filas_duplicadas}.'
+                ),
+                ip_direccion=get_client_ip(request)
             )
 
-        # ============================================================
-        # 15. AUDITORÍA
-        # ============================================================
-        LogAuditoria.objects.create(
-            usuario=request.user,
-            accion='IMPORTAR',
-            modelo='Producto',
-            descripcion=(
-                'Importación de productos. '
-                f'Archivo: {excel_file.name}. '
-                f'Base: {base_activa.nombre}. '
-                f'Creados: {len(productos_crear)}. '
-                f'Actualizados: {len(productos_actualizar)}. '
-                f'Filas ignoradas: {filas_ignoradas}. '
-                f'Duplicados: {filas_duplicadas}.'
-            ),
-            ip_direccion=get_client_ip(request)
-        )
-
-        # ============================================================
-        # 16. MENSAJE FINAL
-        # ============================================================
-        messages.success(
-            request,
-            (
-                f'Importación correcta. '
-                f'{len(productos_crear)} productos creados y '
-                f'{len(productos_actualizar)} actualizados.'
+            # ============================================================
+            # 16. MENSAJE FINAL
+            # ============================================================
+            messages.success(
+                request,
+                (
+                    f'Importación correcta. '
+                    f'{len(productos_crear)} productos nuevos creados. '
+                    'No se modificaron registros anteriores.'
+                )
             )
-        )
 
         if filas_ignoradas:
             messages.warning(
@@ -539,14 +515,46 @@ def importar_productos(request):
 
 @login_required
 def exportar_excel(request):
+    # CAMBIO 2: Exportación de Excel
+    base_activa = (
+        BaseInventario.objects
+        .filter(
+            estado='ACTIVA',
+            conciliacion_aplicada=False,
+            fecha_cierre__isnull=True
+        )
+        .order_by('-id')
+        .first()
+    )
+
+    if not base_activa or not base_activa.excel_importado:
+        messages.error(
+            request,
+            'No existe una base activa con productos importados para exportar.'
+        )
+        return redirect('inventario:lista_productos')
+
+    productos_base = (
+        Producto.objects
+        .filter(
+            estado='ACTIVO',
+            bases_historicas__base=base_activa
+        )
+        .distinct()
+        .order_by('id')
+    )
+
     producto_resource = ProductoResource()
-    dataset = producto_resource.export()
+    dataset = producto_resource.export(queryset=productos_base)
 
     LogAuditoria.objects.create(
         usuario=request.user,
         accion='EXPORTAR',
         modelo='Producto',
-        descripcion='Descarga del maestro general de productos en Excel',
+        descripcion=(
+            f'Exportación de productos de la base activa: '
+            f'{base_activa.nombre}. Total: {productos_base.count()} productos.'
+        ),
         ip_direccion=get_client_ip(request)
     )
 
@@ -554,7 +562,9 @@ def exportar_excel(request):
         dataset.xlsx,
         content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
     )
-    response['Content-Disposition'] = 'attachment; filename="maestro_productos.xlsx"'
+    response['Content-Disposition'] = (
+        f'attachment; filename="productos_base_{base_activa.id}.xlsx"'
+    )
 
     return response
 
@@ -563,20 +573,63 @@ def exportar_excel(request):
 def crear_producto(request):
     if request.method == 'POST':
         form = ProductoForm(request.POST)
-
         if form.is_valid():
-            producto = form.save()
+            try:
+                with transaction.atomic():
+                    base_activa = (
+                        BaseInventario.objects
+                        .select_for_update()
+                        .filter(
+                            estado='ACTIVA',
+                            conciliacion_aplicada=False,
+                            fecha_cierre__isnull=True
+                        )
+                        .order_by('-id')
+                        .first()
+                    )
 
-            LogAuditoria.objects.create(
-                usuario=request.user,
-                accion='CREAR',
-                modelo='Producto',
-                objeto_id=str(producto.id),
-                descripcion=f'Creación manual de producto: {producto.codigo_barras}',
-                ip_direccion=get_client_ip(request)
-            )
+                    if not base_activa:
+                        raise ValueError(
+                            'No existe una base de inventario activa.'
+                        )
 
-            return redirect('inventario:lista_productos')
+                    if not base_activa.excel_importado:
+                        raise ValueError(
+                            'Primero debes importar el Excel de la base activa.'
+                        )
+
+                    producto = form.save(commit=False)
+                    producto.estado = 'ACTIVO'
+                    producto.save()
+
+                    ubicacion = producto.ubicacion
+
+                    # Asociarlo a la base activa
+                    BaseProducto.objects.create(
+                        base=base_activa,
+                        producto=producto,
+                        codigo_barras=producto.codigo_barras,
+                        descripcion=producto.descripcion,
+                        stock_teorico=producto.stock_teorico,
+                        rack=ubicacion.rack if ubicacion else '',
+                        espacio=ubicacion.espacio if ubicacion else '',
+                        nivel=ubicacion.nivel if ubicacion else ''
+                    )
+
+                    LogAuditoria.objects.create(
+                        usuario=request.user,
+                        accion='CREAR',
+                        modelo='Producto',
+                        objeto_id=str(producto.id),
+                        descripcion=f'Creación manual de producto: {producto.codigo_barras} y asociación a base {base_activa.nombre}',
+                        ip_direccion=get_client_ip(request)
+                    )
+
+                messages.success(request, f'Producto "{producto.descripcion}" creado y asociado a la base activa exitosamente.')
+                return redirect('inventario:lista_productos')
+
+            except Exception as e:
+                messages.error(request, f'Error al crear producto: {str(e)}')
     else:
         form = ProductoForm()
 
@@ -593,27 +646,84 @@ def crear_producto(request):
 def editar_producto(request, producto_id):
     producto = get_object_or_404(Producto, id=producto_id)
 
+    if producto.estado != 'ACTIVO':
+        messages.error(
+            request,
+            'No se puede modificar un producto archivado. '
+            'Su información histórica debe conservarse sin cambios.'
+        )
+        return redirect('inventario:lista_productos')
+
     if request.method == 'POST':
         form = ProductoForm(request.POST, instance=producto)
 
         if form.is_valid():
-            producto = form.save()
+            try:
+                with transaction.atomic():
+                    base_activa = (
+                        BaseInventario.objects
+                        .select_for_update()
+                        .filter(
+                            estado='ACTIVA',
+                            conciliacion_aplicada=False,
+                            fecha_cierre__isnull=True
+                        )
+                        .order_by('-id')
+                        .first()
+                    )
 
-            LogAuditoria.objects.create(
-                usuario=request.user,
-                accion='MODIFICAR',
-                modelo='Producto',
-                objeto_id=str(producto.id),
-                descripcion=f'Modificación manual de producto: {producto.codigo_barras}',
-                ip_direccion=get_client_ip(request)
-            )
+                    if not base_activa or not base_activa.excel_importado:
+                        raise ValueError(
+                            'No existe una base activa disponible para editar.'
+                        )
 
-            messages.success(
-                request,
-                f'Producto "{producto.descripcion}" actualizado correctamente.'
-            )
+                    # Bloquear el producto que se va a modificar.
+                    producto_bloqueado = (
+                        Producto.objects
+                        .select_for_update()
+                        .get(id=producto.id)
+                    )
 
-            return redirect('inventario:lista_productos')
+                    if producto_bloqueado.estado != 'ACTIVO':
+                        raise ValueError(
+                            'El producto ya no está activo.'
+                        )
+
+                    # Guardar cambios en el producto maestro
+                    producto_guardado = form.save()
+
+                    # Actualizar BaseProducto asociado si existe
+                    ubicacion = producto_guardado.ubicacion
+                    BaseProducto.objects.filter(
+                        base=base_activa,
+                        producto=producto_guardado
+                    ).update(
+                        codigo_barras=producto_guardado.codigo_barras,
+                        descripcion=producto_guardado.descripcion,
+                        stock_teorico=producto_guardado.stock_teorico,
+                        rack=ubicacion.rack if ubicacion else '',
+                        espacio=ubicacion.espacio if ubicacion else '',
+                        nivel=ubicacion.nivel if ubicacion else ''
+                    )
+
+                    # Registrar en auditoría
+                    LogAuditoria.objects.create(
+                        usuario=request.user,
+                        accion='MODIFICAR',
+                        modelo='Producto',
+                        objeto_id=str(producto_guardado.id),
+                        descripcion=f'Modificación manual de producto: {producto_guardado.codigo_barras} y sincronización con base {base_activa.nombre}',
+                        ip_direccion=get_client_ip(request)
+                    )
+
+                messages.success(
+                    request,
+                    f'Producto "{producto_guardado.descripcion}" actualizado correctamente.'
+                )
+                return redirect('inventario:lista_productos')
+
+            except Exception as e:
+                messages.error(request, f'Error al editar producto: {str(e)}')
     else:
         form = ProductoForm(instance=producto)
 

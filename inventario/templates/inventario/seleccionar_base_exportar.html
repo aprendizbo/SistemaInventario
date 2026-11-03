@@ -1,0 +1,144 @@
+{% extends 'inventario/base.html' %}
+
+{% block title %}Exportar Inventario | Boccherini{% endblock %}
+
+{% block content %}
+
+<div class="max-w-[1200px] w-full mx-auto space-y-5">
+
+    <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div>
+            <h1 class="text-xl font-bold text-slate-900 flex items-center gap-2">
+                <i data-lucide="file-spreadsheet" class="w-6 h-6 text-emerald-600"></i>
+                Exportar inventario a Excel
+            </h1>
+            <p class="text-xs text-slate-500 mt-1">
+                Selecciona la base de inventario que deseas descargar.
+            </p>
+        </div>
+
+        <a href="{% url 'inventario:bases_productos' %}"
+           class="text-xs font-bold text-slate-600 hover:text-blue-700 flex items-center gap-2">
+            <i data-lucide="arrow-left" class="w-4 h-4"></i>
+            Volver a bases
+        </a>
+    </div>
+
+    {% if messages %}
+        <div class="space-y-2">
+            {% for message in messages %}
+                <div class="p-3 rounded-lg text-sm font-semibold
+                    {% if message.tags == 'error' %}
+                        bg-rose-50 text-rose-700 border border-rose-200
+                    {% else %}
+                        bg-emerald-50 text-emerald-700 border border-emerald-200
+                    {% endif %}">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    <div class="bg-blue-50 border border-blue-100 rounded-xl p-4">
+        <p class="text-xs text-blue-900">
+            <strong>Información:</strong> cada archivo Excel contendrá el resumen del inventario y el registro de movimientos correspondiente exclusivamente a la base seleccionada.
+        </p>
+    </div>
+
+    <div class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+
+        <div class="bg-[#0A192F] text-white px-5 py-4">
+            <h2 class="text-sm font-bold uppercase tracking-wider">
+                Bases disponibles para exportación
+            </h2>
+            <p class="text-[11px] text-slate-400 mt-1">
+                Total de bases: {{ bases|length }}
+            </p>
+        </div>
+
+        {% if bases %}
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs text-slate-700">
+                    <thead class="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[10px]">
+                        <tr>
+                            <th class="px-5 py-3">Base</th>
+                            <th class="px-5 py-3">Estado</th>
+                            <th class="px-5 py-3">Fecha de creación</th>
+                            <th class="px-5 py-3">Fecha de cierre</th>
+                            <th class="px-5 py-3">Creada por</th>
+                            <th class="px-5 py-3 text-center">Descargar</th>
+                        </tr>
+                    </thead>
+
+                    <tbody class="divide-y divide-slate-100">
+                        {% for base in bases %}
+                            <tr class="hover:bg-slate-50 transition">
+
+                                <td class="px-5 py-4">
+                                    <p class="font-bold text-slate-900">
+                                        {{ base.nombre }}
+                                    </p>
+                                    <p class="text-[10px] text-slate-400 mt-1">
+                                        ID: #{{ base.id }}
+                                    </p>
+                                </td>
+
+                                <td class="px-5 py-4">
+                                    {% if base.estado == 'ACTIVA' %}
+                                        <span class="bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-1 rounded-full text-[10px] font-bold">
+                                            ACTIVA
+                                        </span>
+                                    {% else %}
+                                        <span class="bg-slate-100 text-slate-600 border border-slate-200 px-2 py-1 rounded-full text-[10px] font-bold">
+                                            CERRADA
+                                        </span>
+                                    {% endif %}
+                                </td>
+
+                                <td class="px-5 py-4 text-slate-600">
+                                    {{ base.fecha_creacion|date:"d/m/Y H:i" }}
+                                </td>
+
+                                <td class="px-5 py-4 text-slate-600">
+                                    {% if base.fecha_cierre %}
+                                        {{ base.fecha_cierre|date:"d/m/Y H:i" }}
+                                    {% else %}
+                                        —
+                                    {% endif %}
+                                </td>
+
+                                <td class="px-5 py-4 text-slate-600">
+                                    {% if base.creado_por %}
+                                        {{ base.creado_por.username }}
+                                    {% else %}
+                                        —
+                                    {% endif %}
+                                </td>
+
+                                <td class="px-5 py-4 text-center">
+                                    <a href="{% url 'inventario:exportar_base_excel' base.id %}"
+                                       class="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-2 rounded-lg text-[11px] font-bold shadow-sm transition">
+                                        <i data-lucide="download" class="w-4 h-4"></i>
+                                        Descargar Excel
+                                    </a>
+                                </td>
+
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="p-12 text-center">
+                <i data-lucide="database" class="w-10 h-10 text-slate-300 mx-auto mb-3"></i>
+                <h3 class="font-bold text-slate-700">No hay bases registradas</h3>
+                <p class="text-xs text-slate-500 mt-1">
+                    Cuando existan bases de inventario aparecerán aquí.
+                </p>
+            </div>
+        {% endif %}
+
+    </div>
+</div>
+
+{% endblock %}

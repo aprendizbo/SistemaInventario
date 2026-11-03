@@ -4,7 +4,7 @@
 
 {% block content %}
 <div class="max-w-[1400px] w-full mx-auto space-y-5">
-    
+
     <!-- ===================================================== -->
     <!-- CABECERA -->
     <!-- ===================================================== -->
@@ -18,13 +18,24 @@
                 Elija o genere una sesión de control abierta para iniciar la lectura física.
             </p>
         </div>
-        
+
         <div class="flex flex-wrap gap-2 text-xs font-semibold">
-            <!-- NUEVA SESIÓN -->
-            <form action="{% url 'inventario:crear_sesion' %}" method="POST" class="m-0">
+            <!-- NUEVA SESIÓN CON NOMBRE PERSONALIZADO -->
+            <form action="{% url 'inventario:crear_sesion' %}" method="POST"
+                  class="flex flex-col sm:flex-row gap-2 m-0 w-full md:w-auto">
                 {% csrf_token %}
-                <input type="hidden" name="nombre_sesion" value="">
-                <button type="submit" class="bg-[#2563EB] hover:bg-blue-700 text-white px-4 py-2.5 rounded-lg flex items-center gap-1.5 transition shadow-sm font-semibold cursor-pointer">
+
+                <input
+                    type="text"
+                    name="nombre_sesion"
+                    maxlength="150"
+                    required
+                    placeholder="Ej: Conteo duchas 2027"
+                    class="border border-slate-300 rounded-lg px-3 py-2.5 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 w-full sm:w-64"
+                >
+
+                <button type="submit"
+                    class="bg-[#2563EB] hover:bg-blue-700 text-white px-4 py-2.5 rounded-lg flex items-center justify-center gap-1.5 transition shadow-sm font-semibold cursor-pointer whitespace-nowrap">
                     <i data-lucide="plus-circle" class="w-4 h-4"></i>
                     Nueva Sesión
                 </button>
@@ -44,13 +55,13 @@
             {% else %}
                 bg-[#E6F7F0] text-emerald-800 border border-[#A3E6CD]
             {% endif %}">
-            
+
             {% if message.tags == 'error' %}
                 <i data-lucide="alert-triangle" class="w-4 h-4 text-rose-600"></i>
             {% else %}
                 <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600"></i>
             {% endif %}
-            
+
             <span>{{ message }}</span>
         </div>
         {% endfor %}
@@ -67,7 +78,7 @@
                 <!-- INSIGNIAS SUPERIORES -->
                 <div class="flex items-center justify-between mb-4">
                     <span class="text-[10px] font-mono font-bold text-slate-500 bg-slate-100 px-2 py-1 rounded">ID: #{{ sesion.id }}</span>
-                    
+
                     {% if sesion.estado == 'ABIERTA' %}
                     <span class="bg-[#A3E6CD] text-emerald-900 text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider flex items-center gap-1.5 w-fit">
                         <span class="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse"></span>
@@ -79,10 +90,69 @@
                     </span>
                     {% endif %}
                 </div>
-                
-                <!-- TÍTULO -->
-                <h3 class="text-base font-bold text-slate-800 tracking-tight mb-2">{{ sesion.nombre|default:"Sesión sin descripción" }}</h3>
-                
+
+                <!-- TÍTULO DE SESIÓN -->
+                <div class="flex items-start justify-between gap-2 mb-3">
+
+                    <h3 class="text-base font-bold text-slate-800 tracking-tight">
+                        {{ sesion.nombre|default:"Sesión sin descripción" }}
+                    </h3>
+
+                    {% if sesion.estado == 'ABIERTA' %}
+                    <button
+                        type="button"
+                        onclick="document.getElementById('editar-sesion-{{ sesion.id }}').classList.toggle('hidden')"
+                        class="text-blue-600 hover:text-blue-800 p-1 rounded-lg hover:bg-blue-50"
+                        title="Editar nombre de sesión">
+
+                        <i data-lucide="pencil" class="w-4 h-4"></i>
+                    </button>
+                    {% endif %}
+
+                </div>
+
+                <!-- FORMULARIO PARA EDITAR NOMBRE -->
+                {% if sesion.estado == 'ABIERTA' %}
+                <div id="editar-sesion-{{ sesion.id }}" class="hidden mb-3 p-3 bg-blue-50 border border-blue-100 rounded-lg">
+
+                    <form method="POST"
+                          action="{% url 'inventario:modificar_nombre_sesion' sesion.id %}"
+                          class="space-y-2">
+
+                        {% csrf_token %}
+
+                        <label class="text-[11px] font-bold text-slate-700">
+                            Nuevo nombre de la sesión
+                        </label>
+
+                        <input
+                            type="text"
+                            name="nombre_sesion"
+                            value="{{ sesion.nombre }}"
+                            maxlength="150"
+                            required
+                            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        >
+
+                        <div class="flex gap-2">
+
+                            <button type="submit"
+                                class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-3 py-2 rounded-lg">
+                                Guardar nombre
+                            </button>
+
+                            <button type="button"
+                                onclick="document.getElementById('editar-sesion-{{ sesion.id }}').classList.add('hidden')"
+                                class="bg-white border border-slate-300 text-slate-600 text-xs font-bold px-3 py-2 rounded-lg">
+                                Cancelar
+                            </button>
+
+                        </div>
+
+                    </form>
+                </div>
+                {% endif %}
+
                 <!-- DETALLES DE LA BASE -->
                 <p class="text-xs text-slate-500 flex items-start gap-1">
                     <i data-lucide="database" class="w-3.5 h-3.5 mt-0.5 text-slate-400"></i>
@@ -94,7 +164,7 @@
                         {% endif %}
                     </span>
                 </p>
-                
+
                 <!-- FECHAS -->
                 <div class="mt-3 space-y-1 bg-slate-50 p-2.5 rounded-lg border border-slate-100">
                     <p class="text-[11px] text-slate-500 flex items-center gap-1.5">
@@ -131,24 +201,24 @@
                     {% endif %}
                 </div>
             </div>
-            
+
             <!-- ===================================================== -->
             <!-- ACCIONES -->
             <!-- ===================================================== -->
             <div class="mt-5 border-t border-slate-100 pt-4 flex flex-col gap-2">
-                
+
                 {% if sesion.estado == 'ABIERTA' %}
                     <!-- ACCESO PRINCIPAL -->
                     <a href="{% url 'inventario:pantalla_escaner' sesion.id %}" class="w-full inline-flex items-center justify-center bg-[#0A192F] hover:bg-slate-800 text-white font-semibold py-2.5 px-4 rounded-xl text-[11px] uppercase tracking-wider transition-colors shadow-sm gap-2">
                         <i data-lucide="scan-line" class="w-4 h-4"></i> Entrar a Escanear
                     </a>
-                    
+
                     <!-- ACCIONES SECUNDARIAS -->
                     <div class="flex gap-2">
                         <a href="{% url 'inventario:exportar_conteo_csv' sesion.id %}" class="flex-1 inline-flex items-center justify-center bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2 px-1 rounded-xl text-[10px] uppercase tracking-wider transition-colors gap-1.5" title="Descargar avance actual en CSV">
                             <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i> CSV
                         </a>
-                        
+
                         {% if sesion.base %}
                         <a href="{% url 'inventario:conciliacion_base' sesion.base.id %}" class="flex-[1.5] inline-flex items-center justify-center bg-amber-100 hover:bg-amber-200 text-amber-800 font-bold py-2 px-1 rounded-xl text-[10px] uppercase tracking-wider transition-colors gap-1.5" title="Ver diferencias generales y aplicar">
                             <i data-lucide="scale" class="w-3.5 h-3.5"></i> Conciliar
@@ -161,24 +231,15 @@
                                 <i data-lucide="lock" class="w-3.5 h-3.5"></i> Cerrar
                             </button>
                         </form>
-
-                        {% if request.user.is_superuser %}
-                        <form method="post" action="{% url 'inventario:eliminar_sesion' sesion.id %}" class="flex flex-1">
-                            {% csrf_token %}
-                            <button type="submit" class="w-full inline-flex items-center justify-center bg-red-100 hover:bg-red-200 text-red-700 font-bold py-2 px-1 rounded-xl text-[10px] uppercase tracking-wider transition-colors gap-1.5" onclick="return confirm('¿Eliminar esta sesión? Esta acción no se puede deshacer.')" title="Eliminar permanentemente">
-                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Eli.
-                            </button>
-                        </form>
-                        {% endif %}
                     </div>
-                
+
                 {% else %}
                     <!-- ESTADO CERRADA -->
                     <div class="flex gap-2 w-full">
                         <div class="flex-1 inline-flex items-center justify-center bg-slate-50 text-slate-400 font-semibold py-2.5 px-1 rounded-xl text-[10px] uppercase tracking-wider border border-slate-200 select-none gap-1.5">
                             <i data-lucide="ban" class="w-3.5 h-3.5"></i> Cerrada
                         </div>
-                        
+
                         {% if sesion.base %}
                         <a href="{% url 'inventario:conciliacion_base' sesion.base.id %}" class="flex-[1.5] inline-flex items-center justify-center bg-slate-800 hover:bg-slate-900 text-white font-bold py-2.5 px-1 rounded-xl text-[10px] uppercase tracking-wider transition-colors shadow-sm gap-1.5">
                             <i data-lucide="database" class="w-3.5 h-3.5"></i> Ver Base
@@ -188,20 +249,11 @@
                         <a href="{% url 'inventario:exportar_conteo_csv' sesion.id %}" class="flex-1 inline-flex items-center justify-center bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-bold py-2.5 px-1 rounded-xl text-[10px] uppercase tracking-wider transition-colors gap-1.5">
                             <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i> CSV
                         </a>
-
-                        {% if request.user.is_superuser %}
-                        <form method="post" action="{% url 'inventario:eliminar_sesion' sesion.id %}" class="flex flex-1">
-                            {% csrf_token %}
-                            <button type="submit" class="w-full inline-flex items-center justify-center bg-red-100 hover:bg-red-200 text-red-700 font-bold py-2.5 px-1 rounded-xl text-[10px] uppercase tracking-wider transition-colors gap-1.5" onclick="return confirm('¿Eliminar esta sesión? Esta acción no se puede deshacer.')" title="Eliminar permanentemente">
-                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Eliminar
-                            </button>
-                        </form>
-                        {% endif %}
                     </div>
                 {% endif %}
             </div>
         </div>
-        
+
         {% empty %}
         <!-- ===================================================== -->
         <!-- ESTADO VACÍO (SIN SESIONES) -->
@@ -214,12 +266,27 @@
             <p class="text-xs text-slate-500 mt-1 mb-6 max-w-sm mx-auto">
                 Para habilitar el escáner de códigos de barras, debe generar una sesión de control.
             </p>
-            
-            <form action="{% url 'inventario:crear_sesion' %}" method="POST">
+
+            <form action="{% url 'inventario:crear_sesion' %}" method="POST"
+                  class="w-full max-w-sm mx-auto space-y-2">
+
                 {% csrf_token %}
-                <button type="submit" class="text-sm font-bold text-[#2563EB] hover:text-blue-700 transition-colors flex items-center justify-center gap-1.5 mx-auto bg-transparent border-0 cursor-pointer p-0">
-                    Crear una sesión de control inicial ahora <i data-lucide="arrow-right" class="w-4 h-4"></i>
+
+                <input
+                    type="text"
+                    name="nombre_sesion"
+                    maxlength="150"
+                    required
+                    placeholder="Ej: Conteo duchas 2027"
+                    class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-xs"
+                >
+
+                <button type="submit"
+                    class="text-sm font-bold text-[#2563EB] hover:text-blue-700 transition-colors flex items-center justify-center gap-1.5 mx-auto bg-transparent border-0 cursor-pointer p-0">
+                    Crear sesión de control inicial
+                    <i data-lucide="arrow-right" class="w-4 h-4"></i>
                 </button>
+
             </form>
         </div>
         {% endfor %}

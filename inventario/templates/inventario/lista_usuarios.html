@@ -4,7 +4,7 @@
 
 {% block content %}
 <div class="max-w-[1400px] w-full mx-auto space-y-6 pb-12">
-    
+
     <!-- ================= ENCABEZADO ================= -->
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
         <div>
@@ -27,7 +27,7 @@
     {% if messages %}
     <div class="space-y-3">
         {% for message in messages %}
-        <div class="p-4 rounded-xl text-xs font-semibold flex items-center gap-2 shadow-sm 
+        <div class="p-4 rounded-xl text-xs font-semibold flex items-center gap-2 shadow-sm
             {% if message.tags == 'error' %} bg-rose-50 text-rose-800 border border-rose-200 {% else %} bg-[#E6F7F0] text-emerald-800 border border-[#A3E6CD] {% endif %}">
             {% if message.tags == 'error' %}
                 <i data-lucide="alert-triangle" class="w-4 h-4 text-rose-600"></i>
@@ -42,7 +42,7 @@
 
     <!-- ================= TABLA DE USUARIOS ================= -->
     <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-        
+
         <div class="bg-[#0A192F] px-6 py-4 flex items-center justify-between border-b border-slate-700">
             <h3 class="text-white font-bold text-sm tracking-wide flex items-center gap-2">
                 <i data-lucide="shield-check" class="w-4 h-4 text-slate-300"></i> Cuentas de Usuarios Registradas
@@ -63,7 +63,7 @@
                 <tbody class="divide-y divide-slate-100 text-sm">
                     {% for u in usuarios %}
                     <tr class="hover:bg-slate-50 transition-colors">
-                        
+
                         <!-- USUARIO -->
                         <td class="px-6 py-4">
                             <div class="flex items-center space-x-3">
@@ -73,12 +73,12 @@
                                 <span class="font-bold text-slate-800">{{ u.username }}</span>
                             </div>
                         </td>
-                        
+
                         <!-- NOMBRE -->
                         <td class="px-6 py-4 text-slate-600 font-semibold text-xs">
                             {{ u.first_name }} {{ u.last_name|default:"" }}
                         </td>
-                        
+
                         <!-- ROL -->
                         <td class="px-6 py-4">
                             {% if u.is_staff %}
@@ -91,12 +91,12 @@
                             </span>
                             {% endif %}
                         </td>
-                        
+
                         <!-- ESTADO (TOGGLE JS) -->
                         <td class="px-6 py-4 text-center">
                             <label class="relative inline-flex items-center cursor-pointer">
-                                <input type="checkbox" {% if u.is_active %}checked{% endif %} 
-                                       class="sr-only peer" 
+                                <input type="checkbox" {% if u.is_active %}checked{% endif %}
+                                       class="sr-only peer"
                                        data-url="{% url 'inventario:toggle_usuario' u.id %}"
                                        data-username="{{ u.username }}"
                                        onchange="toggleEstadoUsuario(this)"
@@ -104,12 +104,37 @@
                                 <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-500 {% if u == request.user %}opacity-50 cursor-not-allowed{% endif %} shadow-inner"></div>
                             </label>
                         </td>
-                        
+
                         <!-- ACCIONES -->
                         <td class="px-6 py-4 text-center">
-                            <a href="{% url 'inventario:cambiar_password_usuario' u.id %}" class="inline-flex items-center justify-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 font-bold px-3 py-1.5 rounded-lg text-xs transition-colors shadow-sm whitespace-nowrap" title="Cambiar Contraseña">
-                                <i data-lucide="key-round" class="w-3.5 h-3.5 text-slate-400"></i> Restablecer Clave
-                            </a>
+                            <div class="flex items-center justify-center gap-2">
+                                <a href="{% url 'inventario:cambiar_password_usuario' u.id %}" class="inline-flex items-center justify-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 font-bold px-3 py-1.5 rounded-lg text-xs transition-colors shadow-sm whitespace-nowrap" title="Cambiar Contraseña">
+                                    <i data-lucide="key-round" class="w-3.5 h-3.5 text-slate-400"></i> Restablecer Clave
+                                </a>
+
+                                <!-- FORMULARIO PARA CAMBIAR ROL -->
+                                <form method="POST"
+                                      action="{% url 'inventario:cambiar_rol_usuario' u.id %}"
+                                      class="inline-flex items-center gap-2"
+                                      onsubmit="return confirm('¿Confirmas el cambio de rol de este usuario?');">
+                                    {% csrf_token %}
+
+                                    {% if u.is_staff %}
+                                        <input type="hidden" name="rol" value="operario">
+                                        <button type="submit"
+                                                {% if u == request.user %}disabled{% endif %}
+                                                class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40 whitespace-nowrap">
+                                            Cambiar a Operario
+                                        </button>
+                                    {% else %}
+                                        <input type="hidden" name="rol" value="admin">
+                                        <button type="submit"
+                                                class="px-3 py-1.5 rounded-lg border border-amber-300 bg-amber-50 text-xs font-bold text-amber-700 hover:bg-amber-100 whitespace-nowrap">
+                                            Asignar Administrador
+                                        </button>
+                                    {% endif %}
+                                </form>
+                            </div>
                         </td>
                     </tr>
                     {% endfor %}

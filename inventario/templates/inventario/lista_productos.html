@@ -4,7 +4,7 @@
 
 {% block content %}
 <div class="max-w-[1400px] w-full mx-auto space-y-6 pb-12">
-    
+
     <!-- ================= ENCABEZADO Y ACCIONES PRINCIPALES ================= -->
     <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-4 bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
         <div>
@@ -14,18 +14,14 @@
             </h2>
             <p class="text-sm text-slate-500 mt-1">Lista general de artículos maestros importados y sincronizados.</p>
         </div>
-        
+
         <div class="flex flex-wrap items-center gap-2">
             <button onclick="abrirModalAdmin()" class="inline-flex items-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-4 py-2.5 rounded-lg transition-colors text-xs border border-slate-200 cursor-pointer shadow-sm">
                 <i data-lucide="settings" class="w-4 h-4"></i> Administración
             </button>
-            
+
             <a href="{% url 'inventario:importar_productos' %}" class="inline-flex items-center gap-2 bg-blue-50 hover:bg-blue-100 text-[#2563EB] font-bold px-4 py-2.5 rounded-lg transition-colors text-xs border border-blue-200 cursor-pointer shadow-sm">
                 <i data-lucide="upload-cloud" class="w-4 h-4"></i> Importar Excel
-            </a>
-
-            <a href="{% url 'inventario:exportar_excel' %}" class="inline-flex items-center gap-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold px-4 py-2.5 rounded-lg transition-colors text-xs border border-emerald-200 cursor-pointer shadow-sm">
-                <i data-lucide="download-cloud" class="w-4 h-4"></i> Exportar Excel
             </a>
 
             <a href="{% url 'inventario:panel_sesiones' %}" class="inline-flex items-center gap-2 bg-[#2563EB] text-white font-bold px-5 py-2.5 rounded-lg shadow-sm hover:bg-blue-700 transition-colors text-xs cursor-pointer border-0">
@@ -80,7 +76,7 @@
 
     <!-- ================= OPERACIONES DE INVENTARIO CON COLORES UNIFICADOS ================= -->
     <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-        
+
         <div class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
             <div>
                 <h3 class="text-[11px] font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2">
@@ -112,7 +108,7 @@
                     </div>
                     <span>Salidas</span>
                 </a>
-                
+
                 <!-- TRANSFERENCIAS (Mostaza corporativo) -->
                 <a href="{% url 'inventario:lista_transferencias' %}" class="flex flex-col items-center justify-center gap-2 bg-[#BB8E3B] hover:bg-[#9c752e] text-white font-bold p-4 rounded-xl shadow-sm transition-all text-xs text-center group border border-[#9c752e]">
                     <div class="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center group-hover:scale-110 transition-transform">
@@ -120,7 +116,7 @@
                     </div>
                     <span>Transferencias</span>
                 </a>
-                
+
                 <!-- KARDEX (Azul Oscuro corporativo) -->
                 <a href="{% url 'inventario:kardex' %}" class="flex flex-col items-center justify-center gap-2 bg-[#223145] hover:bg-[#182332] text-white font-bold p-4 rounded-xl shadow-sm transition-all text-xs text-center group border border-[#182332]">
                     <div class="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center group-hover:scale-110 transition-transform">
@@ -147,14 +143,14 @@
                 <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
                     <i data-lucide="search" class="w-4 h-4"></i>
                 </div>
-                <input type="text" name="q" value="{{ query }}" placeholder="Buscar por descripción o código..." 
+                <input type="text" name="q" value="{{ query }}" placeholder="Buscar por descripción o código..."
                        class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:border-[#2563EB] text-sm transition-all text-slate-700 shadow-sm">
             </div>
             <div class="flex items-center gap-2">
                 <button type="submit" class="w-full sm:w-auto bg-[#2563EB] hover:bg-blue-700 text-white font-bold px-5 py-2.5 rounded-xl shadow-sm transition-colors text-sm border-0 cursor-pointer flex items-center justify-center gap-2">
                     <i data-lucide="search" class="w-4 h-4"></i> Buscar
                 </button>
-                
+
                 {% if query %}
                 <a href="{% url 'inventario:lista_productos' %}" class="w-full sm:w-auto flex items-center justify-center gap-2 bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold px-4 py-2.5 rounded-xl border border-rose-200 shadow-sm transition-colors text-sm">
                     <i data-lucide="x" class="w-4 h-4"></i> Limpiar
@@ -166,7 +162,7 @@
 
     <!-- ================= TABLA DE PRODUCTOS ================= -->
     <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-        
+
         <div class="bg-[#0A192F] px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-700">
             <h3 class="text-white font-bold text-sm tracking-wide flex items-center gap-2">
                 <i data-lucide="database" class="w-4 h-4 text-slate-300"></i>
@@ -191,23 +187,23 @@
                 <tbody class="divide-y divide-slate-100 text-sm">
                     {% for producto in page_obj %}
                     <tr class="hover:bg-slate-50 transition-colors">
-                        
+
                         <!-- CÓDIGO -->
                         <td class="px-6 py-4 font-mono font-bold text-slate-600 tracking-wide whitespace-nowrap">
                             <span class="bg-slate-100 px-2 py-1 rounded border border-slate-200">{{ producto.codigo_barras }}</span>
                         </td>
-                        
+
                         <!-- DESCRIPCIÓN -->
                         <td class="px-6 py-4 text-slate-800 font-bold min-w-[200px]">
                             {{ producto.descripcion }}
                         </td>
-                        
+
                         <!-- STOCK -->
                         <td class="px-6 py-4 text-center whitespace-nowrap">
                             <span class="font-black text-lg text-[#2563EB]">{{ producto.stock_teorico }}</span>
                             <span class="block text-[9px] font-bold text-slate-400 uppercase tracking-wider">Unidades</span>
                         </td>
-                        
+
                         <!-- ZONIFICACIÓN MÚLTIPLE -->
                         <td class="px-6 py-4 min-w-[250px]">
                             <div class="flex flex-wrap items-center gap-2">
@@ -265,7 +261,7 @@
             </div>
             <div>
                 <nav class="isolate inline-flex -space-x-px rounded-md shadow-sm" aria-label="Pagination">
-                    
+
                     {% if page_obj.has_previous %}
                         <a href="?page=1{% if query %}&q={{ query }}{% endif %}"
                            class="relative inline-flex items-center rounded-l-md px-3 py-2 text-xs font-bold text-slate-500 ring-1 ring-inset ring-slate-300 hover:bg-slate-50 transition-colors">
@@ -291,7 +287,7 @@
                             Última &raquo;
                         </a>
                     {% endif %}
-                    
+
                 </nav>
             </div>
         </div>

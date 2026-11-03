@@ -5,110 +5,119 @@
 {% block content %}
 <div class="max-w-2xl mx-auto py-4">
     <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-        
-        <!-- ENCABEZADO -->
+
         <div class="bg-[#0A192F] px-6 py-5 border-b border-slate-700">
             <div class="flex items-center gap-3">
                 <i data-lucide="package-plus" class="w-5 h-5 text-slate-300"></i>
                 <div>
-                    <h3 class="text-white font-bold text-lg">Registrar Nuevo Producto Maestro</h3>
-                    <p class="text-[11px] text-slate-400 mt-0.5">Crea la ficha del producto usando el código huérfano detectado.</p>
+                    <h3 class="text-white font-bold text-lg">Registrar Nuevo Producto</h3>
+                    <p class="text-[11px] text-slate-400 mt-0.5">
+                        Crear el producto y asociarlo a la base de inventario actual.
+                    </p>
                 </div>
             </div>
         </div>
-        
+
         <div class="p-6 space-y-6">
-            
-            <!-- DETALLES DE LA CAPTURA -->
+
+            {% if messages %}
+            <div class="space-y-2">
+                {% for message in messages %}
+                <div class="p-3 rounded-lg text-xs font-semibold
+                    {% if message.tags == 'error' %}
+                    bg-rose-50 text-rose-700 border border-rose-200
+                    {% else %}
+                    bg-emerald-50 text-emerald-700 border border-emerald-200
+                    {% endif %}">
+                    {{ message }}
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
             <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 text-sm shadow-sm">
-                <p class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-3">Se asociará el conteo registrado de esta novedad:</p>
-                
+                <p class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-3">
+                    Datos de la captura
+                </p>
+
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 font-medium text-slate-700">
                     <div class="flex flex-col gap-1.5">
-                        <span class="text-[11px] text-slate-400">Código Detectado:</span>
-                        <span class="font-mono font-bold text-slate-900 bg-white border border-slate-200 px-2.5 py-1.5 rounded-lg w-fit flex items-center gap-2 shadow-sm">
-                            <i data-lucide="barcode" class="w-4 h-4 text-slate-400"></i>
-                            {{ novedad.codigo_barras_detectado }}
+                        <span class="text-[11px] text-slate-400">Código detectado:</span>
+                        <span class="font-mono font-bold text-slate-900 bg-white border border-slate-200 px-2.5 py-1.5 rounded-lg w-fit">
+                            {{ novedad.codigo_barras_detectado|default:"Sin código" }}
                         </span>
                     </div>
-                    
+
                     <div class="flex flex-col gap-1.5">
-                        <span class="text-[11px] text-slate-400">Cantidad Leída:</span>
-                        <span class="font-bold text-[#2563EB] bg-blue-50 border border-blue-100 px-2.5 py-1.5 rounded-lg w-fit flex items-center gap-2 shadow-sm">
-                            <i data-lucide="layers" class="w-4 h-4 text-blue-400"></i>
+                        <span class="text-[11px] text-slate-400">Cantidad leída:</span>
+                        <span class="font-bold text-[#2563EB] bg-blue-50 border border-blue-100 px-2.5 py-1.5 rounded-lg w-fit">
                             {{ novedad.cantidad }} und.
                         </span>
                     </div>
                 </div>
             </div>
 
-            <!-- FORMULARIO -->
             <form method="POST" class="space-y-5 m-0">
                 {% csrf_token %}
-                
-                <div class="space-y-5">
-                    
-                    <!-- CÓDIGO DE BARRAS -->
-                    <div>
-                        <label class="block text-slate-700 font-bold text-xs uppercase tracking-wider mb-2">Código de Barras (No Editable)</label>
-                        <!-- Campo oculto para asegurar que viaje en el post -->
-                        <input type="hidden" name="codigo_barras" value="{{ novedad.codigo_barras_detectado }}">
-                        <div class="relative">
-                            <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
-                                <i data-lucide="lock" class="w-4 h-4"></i>
-                            </span>
-                            <input type="text" value="{{ novedad.codigo_barras_detectado }}" disabled 
-                                   class="w-full pl-10 pr-4 py-3 bg-slate-100 border border-slate-200 rounded-xl text-sm font-mono font-bold text-slate-500 cursor-not-allowed shadow-inner">
-                        </div>
-                    </div>
 
-                    <!-- DESCRIPCIÓN -->
-                    <div>
-                        <label class="block text-slate-700 font-bold text-xs uppercase tracking-wider mb-2">Descripción del Producto</label>
-                        <input type="text" name="descripcion" required placeholder="Ej: VALVULA REGULADORA DE FLUJO 1/2" 
-                               class="w-full bg-white border border-slate-300 rounded-xl p-3.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:border-[#2563EB] text-slate-800 shadow-sm transition-all">
-                    </div>
+                <div>
+                    <label class="block text-slate-700 font-bold text-xs uppercase tracking-wider mb-2">
+                        Código de barras
+                    </label>
 
-                    <!-- STOCK Y RACK -->
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                        <div>
-                            <label class="block text-slate-700 font-bold text-xs uppercase tracking-wider mb-2">Stock Teórico Inicial</label>
-                            <input type="number" name="stock_teorico" value="0" 
-                                   class="w-full bg-white border border-slate-300 rounded-xl p-3.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:border-[#2563EB] text-slate-800 shadow-sm transition-all">
-                        </div>
-                        <div>
-                            <label class="block text-slate-700 font-bold text-xs uppercase tracking-wider mb-2">Rack</label>
-                            <input type="text" name="rack" placeholder="A, B, C..." 
-                                   class="w-full bg-white border border-slate-300 rounded-xl p-3.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:border-[#2563EB] text-slate-800 shadow-sm transition-all">
-                        </div>
-                    </div>
-
-                    <!-- ESPACIO Y NIVEL -->
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                        <div>
-                            <label class="block text-slate-700 font-bold text-xs uppercase tracking-wider mb-2">Espacio</label>
-                            <input type="text" name="espacio" placeholder="01, 02..." 
-                                   class="w-full bg-white border border-slate-300 rounded-xl p-3.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:border-[#2563EB] text-slate-800 shadow-sm transition-all">
-                        </div>
-                        <div>
-                            <label class="block text-slate-700 font-bold text-xs uppercase tracking-wider mb-2">Nivel</label>
-                            <input type="text" name="nivel" placeholder="01, 02..." 
-                                   class="w-full bg-white border border-slate-300 rounded-xl p-3.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:border-[#2563EB] text-slate-800 shadow-sm transition-all">
-                        </div>
-                    </div>
+                    <input type="text"
+                           value="{{ novedad.codigo_barras_detectado }}"
+                           readonly
+                           class="w-full px-4 py-3 bg-slate-100 border border-slate-200 rounded-xl text-sm font-mono font-bold text-slate-600">
                 </div>
 
-                <!-- ACCIONES -->
+                <div>
+                    <label class="block text-slate-700 font-bold text-xs uppercase tracking-wider mb-2">
+                        Descripción del producto
+                    </label>
+
+                    <input type="text"
+                           name="descripcion"
+                           required
+                           maxlength="255"
+                           placeholder="Ej: VÁLVULA REGULADORA DE FLUJO 1/2"
+                           class="w-full bg-white border border-slate-300 rounded-xl p-3.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#2563EB] text-slate-800 shadow-sm">
+                </div>
+
+                <div>
+                    <label class="block text-slate-700 font-bold text-xs uppercase tracking-wider mb-2">
+                        Stock teórico inicial
+                    </label>
+
+                    <input type="number"
+                           name="stock_teorico"
+                           value="0"
+                           min="0"
+                           required
+                           class="w-full bg-white border border-slate-300 rounded-xl p-3.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#2563EB] text-slate-800 shadow-sm">
+                </div>
+
+                <div class="bg-amber-50 border border-amber-200 rounded-xl p-3.5 flex items-start gap-2">
+                    <i data-lucide="info" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5"></i>
+                    <p class="text-[11px] text-amber-900 leading-relaxed">
+                        El producto se creará sin ubicación inicial, quedará asociado a la base actual
+                        y se incorporará la cantidad escaneada al conteo de esta sesión.
+                    </p>
+                </div>
+
                 <div class="flex items-center justify-end gap-3 border-t border-slate-100 pt-5 mt-6">
-                    <a href="{% url 'inventario:lista_novedades' %}" class="px-4 py-2.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold rounded-xl text-sm transition-colors shadow-sm text-center">
+                    <a href="{% url 'inventario:lista_novedades' %}"
+                       class="px-4 py-2.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold rounded-xl text-sm shadow-sm">
                         Cancelar
                     </a>
-                    <button type="submit" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-sm transition-colors shadow-sm flex items-center justify-center gap-2 border-0 cursor-pointer">
-                        Crear y Sincronizar <i data-lucide="save" class="w-4 h-4"></i>
+
+                    <button type="submit"
+                            class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-sm shadow-sm flex items-center gap-2">
+                        Crear y sincronizar
+                        <i data-lucide="save" class="w-4 h-4"></i>
                     </button>
                 </div>
             </form>
-            
         </div>
     </div>
 </div>

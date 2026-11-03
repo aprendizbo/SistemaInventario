@@ -8,8 +8,9 @@ from django.shortcuts import get_object_or_404, render
 from django.views.decorators.http import require_POST
 
 from ..models import (
+    BaseInventario,
+    BaseProducto,
     SesionInventario,
-    Producto,
     ConteoDetalle,
     Novedad,
     LogAuditoria,
@@ -21,7 +22,11 @@ def pantalla_escaner(request, sesion_id):
     sesion = get_object_or_404(
         SesionInventario.objects.select_related('base'),
         id=sesion_id,
-        estado='ABIERTA'
+        estado='ABIERTA',
+        base__estado='ACTIVA',
+        base__conciliacion_aplicada=False,
+        base__fecha_cierre__isnull=True,
+        base__excel_importado=True,
     )
 
     recientes = (
@@ -107,16 +112,27 @@ def procesar_escaneo(request):
         )
 
     # ==========================================================
-    # 2. VALIDAR SESIÓN
+    # 2. IDENTIFICAR LA BASE DE LA SESIÓN
     # ==========================================================
 
-    sesion = get_object_or_404(
-        SesionInventario.objects.select_related('base'),
-        id=sesion_id,
-        estado='ABIERTA'
-    )
+    try:
+        base_id = (
+            SesionInventario.objects
+            .filter(id=sesion_id)
+            .values_list('base_id', flat=True)
+            .get()
+        )
 
-    if not sesion.base_id:
+    except SesionInventario.DoesNotExist:
+        return JsonResponse(
+            {
+                'status': 'error',
+                'message': 'La sesión de inventario no existe.',
+            },
+            status=404
+        )
+
+    if base_id is None:
         return JsonResponse(
             {
                 'status': 'error',
@@ -127,25 +143,114 @@ def procesar_escaneo(request):
             status=400
         )
 
-    # ==========================================================
-    # 3. BUSCAR PRODUCTO
-    # ==========================================================
-
     try:
-        producto = (
-            Producto.objects
-            .select_related('ubicacion')
-            .get(codigo_barras=codigo)
-        )
+        with transaction.atomic():
 
-    except Producto.DoesNotExist:
+            # ==================================================
+            # 3. BLOQUEAR PRIMERO LA BASE
+            # ==================================================
 
-        # ------------------------------------------------------
-        # CÓDIGO NO REGISTRADO → NOVEDAD
-        # ------------------------------------------------------
+            try:
+                base = (
+                    BaseInventario.objects
+                    .select_for_update()
+                    .get(id=base_id)
+                )
 
-        try:
-            with transaction.atomic():
+            except BaseInventario.DoesNotExist:
+                return JsonResponse(
+                    {
+                        'status': 'error',
+                        'message': 'La base de inventario no existe.',
+                    },
+                    status=404
+                )
+
+            if (
+                base.estado != 'ACTIVA'
+                or base.conciliacion_aplicada
+                or base.fecha_cierre is not None
+            ):
+                return JsonResponse(
+                    {
+                        'status': 'error',
+                        'message': (
+                            'No se pueden registrar conteos porque '
+                            'la base no está activa o ya fue conciliada.'
+                        ),
+                    },
+                    status=400
+                )
+
+            if not base.excel_importado:
+                return JsonResponse(
+                    {
+                        'status': 'error',
+                        'message': (
+                            'La base todavía no tiene una importación '
+                            'de Excel.'
+                        ),
+                    },
+                    status=400
+                )
+
+            # ==================================================
+            # 4. BLOQUEAR DESPUÉS LA SESIÓN
+            # ==================================================
+
+            try:
+                sesion = (
+                    SesionInventario.objects
+                    .select_for_update()
+                    .get(
+                        id=sesion_id,
+                        base_id=base.id
+                    )
+                )
+
+            except SesionInventario.DoesNotExist:
+                return JsonResponse(
+                    {
+                        'status': 'error',
+                        'message': (
+                            'La sesión no existe o no pertenece '
+                            'a esta base.'
+                        ),
+                    },
+                    status=404
+                )
+
+            if sesion.estado != 'ABIERTA':
+                return JsonResponse(
+                    {
+                        'status': 'error',
+                        'message': (
+                            'La sesión ya está cerrada. '
+                            'No se pueden registrar más conteos.'
+                        ),
+                    },
+                    status=400
+                )
+
+            # ==================================================
+            # 5. BUSCAR PRODUCTO EN LA BASE
+            # ==================================================
+
+            try:
+                base_producto = (
+                    BaseProducto.objects
+                    .select_related('producto')
+                    .get(
+                        base=base,
+                        codigo_barras=codigo,
+                    )
+                )
+
+            except BaseProducto.DoesNotExist:
+
+                # ==============================================
+                # CÓDIGO NO REGISTRADO: GUARDAR NOVEDAD
+                # ==============================================
 
                 novedad = (
                     Novedad.objects
@@ -189,57 +294,59 @@ def procesar_escaneo(request):
                     objeto_id=str(novedad.id),
                     descripcion=(
                         f'Escaneo de código no registrado '
-                        f'[{codigo}] en la sesión '
-                        f'"{sesion.nombre}". '
+                        f'[{codigo}] en la sesión "{sesion.nombre}". '
+                        f'Base: {base.nombre}. '
                         f'Cantidad acumulada: {novedad.cantidad}.'
                     ),
                     ip_direccion=get_client_ip(request),
                 )
 
-        except Exception as e:
-            return JsonResponse(
-                {
-                    'status': 'error',
-                    'message': (
-                        f'No fue posible registrar la novedad: {str(e)}'
-                    ),
-                },
-                status=500
-            )
+                return JsonResponse(
+                    {
+                        'status': 'novedad',
+                        'tipo': 'no_registrado',
+                        'message': (
+                            f'Código [{codigo}] no encontrado. '
+                            'Guardado en Novedades.'
+                        ),
+                        'codigo': codigo,
+                        'cantidad': novedad.cantidad,
+                    }
+                )
 
-        return JsonResponse(
-            {
-                'status': 'novedad',
-                'tipo': 'no_registrado',
-                'message': (
-                    f'Código [{codigo}] no encontrado. '
-                    'Guardado en Novedades.'
-                ),
-                'codigo': codigo,
-                'cantidad': novedad.cantidad,
-            }
-        )
+            except BaseProducto.MultipleObjectsReturned:
+                return JsonResponse(
+                    {
+                        'status': 'error',
+                        'message': (
+                            f'Inconsistencia en base de datos: '
+                            f'códigos duplicados para [{codigo}].'
+                        ),
+                    },
+                    status=400
+                )
 
-    except Producto.MultipleObjectsReturned:
+            # ==================================================
+            # 6. VALIDAR PRODUCTO ACTIVO
+            # ==================================================
 
-        return JsonResponse(
-            {
-                'status': 'error',
-                'message': (
-                    f'Inconsistencia en base de datos: '
-                    f'códigos duplicados para [{codigo}].'
-                ),
-            },
-            status=400
-        )
+            producto = base_producto.producto
 
-    # ==========================================================
-    # 4. CONTEO DEL PRODUCTO
-    # ==========================================================
+            if producto.estado != 'ACTIVO':
+                return JsonResponse(
+                    {
+                        'status': 'error',
+                        'message': (
+                            'El producto asociado a este código '
+                            'no está activo.'
+                        ),
+                    },
+                    status=400
+                )
 
-    try:
-
-        with transaction.atomic():
+            # ==================================================
+            # 7. REGISTRAR O ACUMULAR EL CONTEO
+            # ==================================================
 
             conteo = (
                 ConteoDetalle.objects
@@ -271,17 +378,18 @@ def procesar_escaneo(request):
             else:
 
                 try:
-                    conteo = ConteoDetalle.objects.create(
-                        sesion=sesion,
-                        producto=producto,
-                        cantidad=cantidad_ingresada,
-                        usuario=request.user,
-                    )
+                    # Savepoint para poder recuperar la transacción
+                    # si otro registro concurrente crea el conteo.
+                    with transaction.atomic():
+                        conteo = ConteoDetalle.objects.create(
+                            sesion=sesion,
+                            producto=producto,
+                            cantidad=cantidad_ingresada,
+                            usuario=request.user,
+                        )
 
                 except IntegrityError:
 
-                    # Otro escaneo pudo crear el registro
-                    # exactamente al mismo tiempo.
                     conteo = (
                         ConteoDetalle.objects
                         .select_for_update()
@@ -306,14 +414,18 @@ def procesar_escaneo(request):
 
                     conteo.refresh_from_db()
 
+            # ==================================================
+            # 8. CALCULAR DIFERENCIA
+            # ==================================================
+
             diferencia = (
                 conteo.cantidad -
-                producto.stock_teorico
+                base_producto.stock_teorico
             )
 
-            # --------------------------------------------------
-            # AUDITORÍA
-            # --------------------------------------------------
+            # ==================================================
+            # 9. AUDITORÍA
+            # ==================================================
 
             LogAuditoria.objects.create(
                 usuario=request.user,
@@ -325,17 +437,18 @@ def procesar_escaneo(request):
                     f'[{producto.codigo_barras}] '
                     f'({producto.descripcion}) en sesión '
                     f'"{sesion.nombre}". '
+                    f'Base: {base.nombre}. '
                     f'Cantidad agregada: {cantidad_ingresada}. '
                     f'Total contado: {conteo.cantidad}. '
-                    f'Stock teórico: {producto.stock_teorico}. '
+                    f'Stock teórico: {base_producto.stock_teorico}. '
                     f'Diferencia: {diferencia}.'
                 ),
                 ip_direccion=get_client_ip(request),
             )
 
-            # --------------------------------------------------
-            # RESPUESTA
-            # --------------------------------------------------
+            # ==================================================
+            # 10. RESPUESTA
+            # ==================================================
 
             return JsonResponse(
                 {
@@ -354,32 +467,19 @@ def procesar_escaneo(request):
 
                     'codigo': producto.codigo_barras,
 
-                    'stock_teorico': producto.stock_teorico,
+                    'stock_teorico': base_producto.stock_teorico,
 
-                    'rack': (
-                        producto.ubicacion.rack
-                        if producto.ubicacion
-                        else ''
-                    ),
+                    'rack': base_producto.rack or '',
 
-                    'espacio': (
-                        producto.ubicacion.espacio
-                        if producto.ubicacion
-                        else ''
-                    ),
+                    'espacio': base_producto.espacio or '',
 
-                    'nivel': (
-                        producto.ubicacion.nivel
-                        if producto.ubicacion
-                        else ''
-                    ),
+                    'nivel': base_producto.nivel or '',
 
                     'diferencia': diferencia,
                 }
             )
 
     except Exception as e:
-
         return JsonResponse(
             {
                 'status': 'error',

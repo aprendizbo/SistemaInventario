@@ -12,6 +12,14 @@ class SalidaInventario(models.Model):
         related_name='salidas'
     )
 
+    base = models.ForeignKey(
+        'inventario.BaseInventario',
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name='salidas_inventario'
+    )
+
     cantidad = models.PositiveIntegerField()
 
     ubicacion = models.ForeignKey(

@@ -34,7 +34,16 @@ def get_client_ip(request):
 
 def get_base_activa():
     """Obtiene la base de inventario actualmente activa."""
-    return BaseInventario.objects.filter(estado='ACTIVA').order_by('-id').first()
+    return (
+        BaseInventario.objects
+        .filter(
+            estado='ACTIVA',
+            conciliacion_aplicada=False,
+            fecha_cierre__isnull=True
+        )
+        .order_by('-id')
+        .first()
+    )
 
 
 # ============================================================
@@ -44,7 +53,7 @@ def get_base_activa():
 @login_required
 def bases_productos(request):
     bases = BaseInventario.objects.select_related(
-        'creado_por', 
+        'creado_por',
         'cerrado_por'
     ).order_by('-fecha_creacion')
 
@@ -64,138 +73,37 @@ def bases_productos(request):
 @login_required
 @require_POST
 def crear_base_inventario(request):
-
-    # ============================================================
-    # 1. VERIFICAR BASE ACTIVA
-    # ============================================================
-
-    base_existente = BaseInventario.objects.filter(
-        estado='ACTIVA'
-    ).first()
-
-    if base_existente:
-        messages.error(
-            request,
-            f'Ya existe una base activa: "{base_existente.nombre}". '
-            f'Debe cerrarla antes de crear una nueva.'
-        )
-        return redirect('inventario:bases_productos')
-
-    # ============================================================
-    # 2. NOMBRE
-    # ============================================================
-
-    nombre = request.POST.get(
-        'nombre_base',
-        ''
-    ).strip()
-
+    nombre = request.POST.get('nombre_base', '').strip()
     if not nombre:
-        fecha = timezone.now().strftime(
-            '%d/%m/%Y %H:%M'
-        )
-
-        nombre = f'Base de Inventario - {fecha}'
+        nombre = f"Inventario {timezone.now().strftime('%Y-%m-%d %H:%M')}"
 
     try:
-
         with transaction.atomic():
+            # Bloquear el último registro para evitar
+            # creaciones simultáneas de bases activas.
+            BaseInventario.objects.select_for_update().order_by('-id').first()
 
-            # ====================================================
-            # 3. CREAR CABECERA DE BASE
-            # ====================================================
+            # Comprobar dentro de la transacción si ya existe
+            # una base activa.
+            base_existente = BaseInventario.objects.filter(
+                estado='ACTIVA',
+                conciliacion_aplicada=False,
+                fecha_cierre__isnull=True
+            ).first()
+
+            if base_existente:
+                messages.error(
+                    request,
+                    'Ya existe una base de inventario activa. '
+                    'Debe finalizarse su proceso antes de crear otra.'
+                )
+                return redirect('inventario:bases_productos')
 
             base = BaseInventario.objects.create(
                 nombre=nombre,
                 estado='ACTIVA',
                 creado_por=request.user
             )
-
-            # ====================================================
-            # 4. TOMAR FOTOGRAFÍA DEL MAESTRO
-            # ====================================================
-
-            productos = Producto.objects.select_related(
-                'ubicacion'
-            ).all()
-
-            bases_productos = []
-
-            for producto in productos:
-
-                ubicacion = producto.ubicacion
-
-                bases_productos.append(
-                    BaseProducto(
-                        base=base,
-                        producto=producto,
-                        codigo_barras=producto.codigo_barras,
-                        descripcion=producto.descripcion,
-                        stock_teorico=producto.stock_teorico,
-
-                        rack=(
-                            ubicacion.rack
-                            if ubicacion
-                            else ''
-                        ),
-
-                        espacio=(
-                            ubicacion.espacio
-                            if ubicacion
-                            else ''
-                        ),
-
-                        nivel=(
-                            ubicacion.nivel
-                            if ubicacion
-                            else ''
-                        ),
-                    )
-                )
-
-            # ============================================================
-            # 4.1. FOTOGRAFÍA DE STOCK POR UBICACIÓN
-            # ============================================================
-            stocks_por_ubicacion = (
-                StockUbicacion.objects
-                .select_related(
-                    'producto',
-                    'ubicacion'
-                )
-                .filter(
-                    cantidad__gt=0
-                )
-            )
-
-            bases_productos_ubicaciones = []
-
-            for stock_ubicacion in stocks_por_ubicacion:
-
-                bases_productos_ubicaciones.append(
-                    BaseProductoUbicacion(
-                        base=base,
-                        producto=stock_ubicacion.producto,
-                        ubicacion=stock_ubicacion.ubicacion,
-                        cantidad=stock_ubicacion.cantidad,
-                    )
-                )
-
-            # ============================================================
-            # 5. GUARDAR SNAPSHOT
-            # ============================================================
-            if bases_productos:
-
-                BaseProducto.objects.bulk_create(
-                    bases_productos,
-                    batch_size=500
-                )
-
-            if bases_productos_ubicaciones:
-
-                BaseProductoUbicacion.objects.bulk_create(
-                    bases_productos_ubicaciones,
-                    batch_size=500
-                )
 
             # ====================================================
             # 6. AUDITORÍA
@@ -209,8 +117,8 @@ def crear_base_inventario(request):
                 descripcion=(
                     f'Se creó la base de inventario '
                     f'"{base.nombre}". '
-                    f'Se cargaron {len(bases_productos)} '
-                    f'productos como snapshot de la base.'
+                    'La base se creó vacía. '
+                    'Los productos se cargarán desde el Excel.'
                 ),
                 ip_direccion=get_client_ip(request)
             )
@@ -223,8 +131,7 @@ def crear_base_inventario(request):
             request,
             (
                 f'Base "{base.nombre}" creada correctamente. '
-                f'Se cargaron {len(bases_productos)} productos '
-                f'en la base.'
+                'La base comienza vacía. Importa el Excel para cargar los productos.'
             )
         )
 
@@ -247,6 +154,14 @@ def crear_base_inventario(request):
 @login_required
 @require_POST
 def cerrar_base_inventario(request, base_id):
+
+    # CIERRE EXCLUSIVO MEDIANTE CONCILIACION
+    messages.error(
+        request,
+        'Esta base debe cerrarse mediante la conciliación validada. '
+        'El cierre directo está deshabilitado para proteger el historial.'
+    )
+    return redirect('inventario:panel_sesiones')
 
     base = get_object_or_404(
         BaseInventario,

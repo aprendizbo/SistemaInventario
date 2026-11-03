@@ -18,6 +18,14 @@ class MovimientoInventario(models.Model):
         related_name='movimientos_kardex'
     )
 
+    base = models.ForeignKey(
+        'inventario.BaseInventario',
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name='movimientos_kardex'
+    )
+
     tipo = models.CharField(
         max_length=20,  # <-- Correctamente ajustado a 20
         choices=TIPOS

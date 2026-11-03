@@ -1,3 +1,4 @@
+
 from django.db import models
 
 from .bases import BaseInventario
@@ -15,7 +16,7 @@ class BaseProducto(models.Model):
 
     base = models.ForeignKey(
         BaseInventario,
-        on_delete=models.CASCADE,
+        on_delete=models.PROTECT,
         related_name='productos_base'
     )
 

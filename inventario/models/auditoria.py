@@ -11,6 +11,7 @@ class LogAuditoria(models.Model):
         ('IMPORTAR', 'Importar'),
         ('EXPORTAR', 'Exportar'),
         ('CONCILIAR', 'Conciliar'),
+        ('RECHAZAR', 'Rechazar novedad'),
         ('AJUSTE', 'Aplicar Ajuste'),
         ('LOGIN', 'Inicio de Sesión'),
         ('LOGOUT', 'Cierre de Sesión'),

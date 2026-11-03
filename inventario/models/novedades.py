@@ -1,3 +1,4 @@
+
 from django.db import models
 from django.conf import settings
 
@@ -13,9 +14,16 @@ class Novedad(models.Model):
         ('SIN_ETIQUETA', 'Producto sin etiqueta'),
     )
 
+    ESTADOS = (
+        ('PENDIENTE', 'Pendiente'),
+        ('ASOCIADA', 'Asociada a producto existente'),
+        ('CREADA', 'Producto creado'),
+        ('RECHAZADA', 'Rechazada'),
+    )
+
     sesion = models.ForeignKey(
         SesionInventario,
-        on_delete=models.CASCADE,
+        on_delete=models.PROTECT,
         related_name='novedades'
     )
 
@@ -42,6 +50,13 @@ class Novedad(models.Model):
         default='NO_EXISTE'
     )
 
+    estado = models.CharField(
+        max_length=12,
+        choices=ESTADOS,
+        default='PENDIENTE',
+        db_index=True
+    )
+
     fecha = models.DateTimeField(
         auto_now_add=True
     )
@@ -54,5 +69,6 @@ class Novedad(models.Model):
     def __str__(self):
         return (
             f"Novedad: {self.get_motivo_display()} "
-            f"- Cód: {self.codigo_barras_detectado}"
+            f"- Cód: {self.codigo_barras_detectado} "
+            f"- Estado: {self.get_estado_display()}"
         )
