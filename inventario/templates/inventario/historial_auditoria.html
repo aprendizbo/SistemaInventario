@@ -1,4 +1,4 @@
-{% extends 'inventario/base.html' %}
+﻿{% extends 'inventario/base.html' %}
 
 {% block title %}Historial de Auditoría | Boccherini{% endblock %}
 
@@ -21,8 +21,31 @@
             </a>
         </div>
     </div>
+    <!-- FILTROS AVANZADOS DE BUSQUEDA -->
+    <!-- INDICADORES GENERALES DE AUDITORIA -->
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
 
-    <!-- 🔍 FILTROS AVANZADOS DE BÚSQUEDA -->
+        <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm flex flex-col items-center justify-center">
+            <h2 class="text-3xl font-black text-slate-800">{{ total_logs|default:0 }}</h2>
+            <small class="text-[11px] font-bold text-slate-500 uppercase tracking-wider mt-1">Total Movimientos</small>
+        </div>
+
+        <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm flex flex-col items-center justify-center">
+            <h2 class="text-3xl font-black text-emerald-600">{{ total_crear|default:0 }}</h2>
+            <small class="text-[11px] font-bold text-slate-500 uppercase tracking-wider mt-1">Creaciones</small>
+        </div>
+
+        <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm flex flex-col items-center justify-center">
+            <h2 class="text-3xl font-black text-amber-500">{{ total_modificar|default:0 }}</h2>
+            <small class="text-[11px] font-bold text-slate-500 uppercase tracking-wider mt-1">Modificaciones</small>
+        </div>
+
+        <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm flex flex-col items-center justify-center">
+            <h2 class="text-3xl font-black text-blue-600">{{ total_exportar|default:0 }}</h2>
+            <small class="text-[11px] font-bold text-slate-500 uppercase tracking-wider mt-1">Exportaciones</small>
+        </div>
+
+    </div>
     <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
         <form method="GET" action="{% url 'inventario:historial_auditoria' %}" class="flex flex-col md:flex-row gap-4 items-end m-0">
             
@@ -65,8 +88,7 @@
             </div>
         </form>
     </div>
-
-    <!-- 📊 TABLA DE LOGS DE AUDITORÍA -->
+    <!-- TABLA DE LOGS DE AUDITORIA -->
     <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
         
         <div class="bg-[#0A192F] px-6 py-4 flex items-center justify-between border-b border-slate-700">
@@ -153,8 +175,7 @@
             </table>
         </div>
     </div>
-
-    <!-- ================= CONTROLES DE PAGINACIÓN ================= -->
+    <!-- CONTROLES DE PAGINACION -->
     {% if page_obj.paginator.num_pages > 1 %}
     <div class="flex items-center justify-between border border-slate-200 bg-white px-4 py-3 sm:px-6 mt-4 rounded-xl shadow-sm">
         <div class="hidden sm:flex sm:flex-1 sm:items-center sm:justify-between">

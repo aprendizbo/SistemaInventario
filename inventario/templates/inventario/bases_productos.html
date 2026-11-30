@@ -6,17 +6,15 @@
 
 <div class="max-w-[1400px] w-full mx-auto space-y-5">
 
-    <!-- ===================================================== -->
     <!-- CABECERA -->
-    <!-- ===================================================== -->
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
         <div>
             <h1 class="text-xl font-bold text-slate-900 flex items-center gap-2">
                 <i data-lucide="database" class="w-6 h-6 text-[#0055A5]"></i>
-                Bases de Inventario
+                Administración de Inventarios
             </h1>
             <p class="text-xs text-slate-500 mt-0.5">
-                Administración y control de las bases históricas de inventario.
+                Gestión de bases principales y sus inventarios independientes.
             </p>
         </div>
 
@@ -28,22 +26,34 @@
                     <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
                     EXPORTAR EXCEL
                 </a>
+
+                <a href="{% url 'inventario:lista_base_general' %}"
+                   class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg flex items-center gap-1.5 transition shadow-sm">
+                    <i data-lucide="package-search" class="w-4 h-4"></i>
+                    CATÁLOGO GENERAL
+                </a>
             {% endif %}
 
-            <button type="button"
-                    onclick="abrirModalNuevaBase()"
-                    class="bg-[#2563EB] hover:bg-blue-700 text-white px-4 py-2 rounded-lg flex items-center gap-1.5 transition shadow-sm">
-                <i data-lucide="package" class="w-4 h-4"></i>
-                Nueva Base
-            </button>
-
+            {% if bodegas_disponibles %}
+                <button type="button"
+                        onclick="abrirModal('modalNuevaBase')"
+                        class="bg-[#2563EB] hover:bg-blue-700 text-white px-4 py-2 rounded-lg flex items-center gap-1.5 transition shadow-sm">
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                    Abrir inventario
+                </button>
+            {% else %}
+                <button type="button"
+                        disabled
+                        title="No hay bodegas disponibles para abrir un inventario."
+                        class="bg-slate-300 text-slate-600 px-4 py-2 rounded-lg flex items-center gap-1.5 cursor-not-allowed">
+                    <i data-lucide="lock" class="w-4 h-4"></i>
+                    Sin bodegas disponibles
+                </button>
+            {% endif %}
         </div>
     </div>
 
-
-    <!-- ===================================================== -->
     <!-- MENSAJES -->
-    <!-- ===================================================== -->
     {% if messages %}
         <div class="space-y-3">
             {% for message in messages %}
@@ -51,109 +61,122 @@
                     {% if message.tags == 'error' %}
                         bg-rose-50 text-rose-800 border border-rose-200
                     {% else %}
-                        bg-[#E6F7F0] text-emerald-800 border border-[#A3E6CD]
+                        bg-emerald-50 text-emerald-800 border border-emerald-200
                     {% endif %}">
-
                     {% if message.tags == 'error' %}
-                        <i data-lucide="alert-triangle" class="w-4 h-4 text-rose-600"></i>
+                        <i data-lucide="alert-triangle" class="w-4 h-4"></i>
                     {% else %}
-                        <i data-lucide="check-circle" class="w-4 h-4 text-emerald-600"></i>
+                        <i data-lucide="check-circle" class="w-4 h-4"></i>
                     {% endif %}
-
                     <span>{{ message }}</span>
                 </div>
             {% endfor %}
         </div>
     {% endif %}
 
-
-    <!-- ===================================================== -->
-    <!-- INFORMACIÓN DEL SISTEMA -->
-    <!-- ===================================================== -->
+    <!-- INDICADORES -->
     <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
 
-        <!-- TOTAL BASES -->
         <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm flex items-start gap-4">
             <div class="p-3 bg-blue-50 text-blue-600 rounded-lg">
                 <i data-lucide="layers" class="w-6 h-6"></i>
             </div>
             <div>
-                <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Total de bases</p>
-                <p class="text-2xl font-black text-slate-800 mt-1">{{ bases|length }}</p>
-                <p class="text-xs text-slate-400 mt-0.5">Bases registradas en el sistema</p>
+                <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    Bases principales
+                </p>
+                <p class="text-2xl font-black text-slate-800 mt-1">
+                    {{ bases|length }}
+                </p>
+                <p class="text-xs text-slate-400 mt-0.5">
+                    Bases a las que tienes acceso
+                </p>
             </div>
         </div>
 
-        <!-- BASE ACTIVA -->
-        <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm flex items-start gap-4 relative overflow-hidden">
-            <div class="p-3 bg-emerald-50 text-emerald-600 rounded-lg relative z-10">
-                <i data-lucide="activity" class="w-6 h-6"></i>
-            </div>
-            <div class="relative z-10">
-                <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Estado actual</p>
-                {% with base_activa=bases|first %}
-                    <p class="text-lg font-black text-slate-800 mt-1">
-                        {% for base in bases %}
-                            {% if base.estado == 'ACTIVA' %}
-                                Base activa
-                            {% endif %}
-                        {% empty %}
-                            Sin bases
-                        {% endfor %}
-                    </p>
-                {% endwith %}
-                <p class="text-xs text-slate-400 mt-0.5">Solo puede existir una base activa.</p>
-            </div>
-            <div class="absolute -right-4 -bottom-4 opacity-5 text-emerald-600">
-                <i data-lucide="activity" class="w-32 h-32"></i>
-            </div>
-        </div>
-
-        <!-- HISTORIAL -->
         <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm flex items-start gap-4">
-            <div class="p-3 bg-slate-100 text-slate-600 rounded-lg">
-                <i data-lucide="history" class="w-6 h-6"></i>
+            <div class="p-3 bg-emerald-50 text-emerald-600 rounded-lg">
+                <i data-lucide="database" class="w-6 h-6"></i>
             </div>
             <div>
-                <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Historial</p>
-                <p class="text-lg font-black text-slate-800 mt-1">Trazabilidad activa</p>
-                <p class="text-xs text-slate-400 mt-0.5">Las bases cerradas conservan su histórico.</p>
+                <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    Subbases
+                </p>
+                <p class="text-2xl font-black text-slate-800 mt-1">
+                    {{ total_subbases|default:0 }}
+                </p>
+                <p class="text-xs text-slate-400 mt-0.5">
+                    Inventarios independientes
+                </p>
             </div>
         </div>
+
+        <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm flex items-start gap-4">
+            <div class="p-3 bg-amber-50 text-amber-600 rounded-lg">
+                <i data-lucide="activity" class="w-6 h-6"></i>
+            </div>
+            <div>
+                <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    Base seleccionada
+                </p>
+                <p class="text-lg font-black text-slate-800 mt-1">
+                    {% if base_seleccionada %}
+                        {{ base_seleccionada.nombre }}
+                    {% else %}
+                        Ninguna
+                    {% endif %}
+                </p>
+                <p class="text-xs text-slate-400 mt-0.5">
+                    {% if base_seleccionada %}
+                        {% if base_seleccionada.estado == 'ACTIVA' %}
+                            Base principal activa
+                        {% else %}
+                            Base principal cerrada
+                        {% endif %}
+                    {% else %}
+                        Selecciona una base para consultar sus subbases
+                    {% endif %}
+                </p>
+            </div>
+        </div>
+
     </div>
 
-
-    <!-- ===================================================== -->
-    <!-- EXPLICACIÓN DEL FLUJO -->
-    <!-- ===================================================== -->
+    <!-- INFORMACIÓN DEL FUNCIONAMIENTO -->
     <div class="bg-blue-50/50 border border-blue-100 rounded-xl p-4 flex items-start gap-3 shadow-sm">
         <div class="text-blue-500 mt-0.5">
             <i data-lucide="info" class="w-5 h-5"></i>
         </div>
         <div>
-            <h3 class="text-sm font-bold text-blue-900">¿Cómo funciona una base de inventario?</h3>
+            <h3 class="text-sm font-bold text-blue-900">
+                Estructura de los inventarios
+            </h3>
             <p class="text-xs text-blue-800/80 mt-1 leading-relaxed">
-                Una base representa una versión del inventario. Mientras esté activa puede utilizarse para realizar sesiones de conteo físico. Al cerrarla, el sistema conserva una fotografía histórica de los productos y sus cantidades contadas.
+                Cada base principal puede contener varias subbases. Cada subbase representa un inventario independiente, con sus propios productos asociados, sesiones, conteos, novedades, conciliaciones e historial.
             </p>
             <p class="text-xs text-blue-800/80 mt-2 leading-relaxed">
-                <strong class="font-bold text-blue-900">Los productos del Maestro no se eliminan automáticamente.</strong> Esto permite mantener la continuity del catálogo y conservar la trazabilidad de los inventarios anteriores.
+                <strong class="font-bold text-blue-900">
+                    Los productos del catálogo maestro son globales.
+                </strong>
+                Las asociaciones y los movimientos de inventario pertenecen exclusivamente a la subbase donde se generan.
             </p>
         </div>
     </div>
 
-
-    <!-- ===================================================== -->
-    <!-- TABLA DE BASES -->
-    <!-- ===================================================== -->
+    <!-- BASES PRINCIPALES -->
     <div class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
 
         <div class="bg-[#0A192F] text-white px-4 py-3 flex items-center justify-between">
             <div>
-                <h2 class="text-sm font-bold tracking-wider uppercase">Registro de Bases de Inventario</h2>
-                <p class="text-[10px] text-slate-400 mt-0.5 font-normal tracking-normal lowercase first-letter:uppercase">Historial de bases creadas y cerradas.</p>
+                <h2 class="text-sm font-bold tracking-wider uppercase">
+                    Bases principales
+                </h2>
+                <p class="text-[10px] text-slate-400 mt-0.5">
+                    Selecciona una base para consultar sus inventarios.
+                </p>
             </div>
-            <span class="bg-[#0A192F] border border-slate-600 text-emerald-300 text-[10px] font-bold px-2 py-0.5 rounded flex items-center gap-1">
-                ● SISTEMA ACTIVO
+            <span class="border border-slate-600 text-emerald-300 text-[10px] font-bold px-2 py-1 rounded">
+                SISTEMA ACTIVO
             </span>
         </div>
 
@@ -162,12 +185,11 @@
                 <table class="w-full text-left text-xs text-slate-700">
                     <thead class="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider text-[10px]">
                         <tr>
-                            <th class="py-3 px-4">Base</th>
+                            <th class="py-3 px-4">Base principal</th>
                             <th class="py-3 px-4">Estado</th>
                             <th class="py-3 px-4">Creación</th>
                             <th class="py-3 px-4">Cierre</th>
-                            <th class="py-3 px-4">Creado por</th>
-                            <th class="py-3 px-4">Cerrado por</th>
+                            <th class="py-3 px-4">Propietario</th>
                             <th class="py-3 px-4 text-center">Acción</th>
                         </tr>
                     </thead>
@@ -176,187 +198,467 @@
                         {% for base in bases %}
                             <tr class="hover:bg-slate-50 transition">
 
-                                <!-- NOMBRE -->
                                 <td class="py-3 px-4">
-                                    <div class="font-bold text-slate-900">{{ base.nombre }}</div>
-                                    <div class="text-[11px] text-slate-400 mt-0.5">ID: #{{ base.id }}</div>
+                                    <div class="font-bold text-slate-900">
+                                        {{ base.nombre }}
+                                    </div>
+                                    <div class="text-[11px] text-slate-400 mt-0.5">
+                                        ID: #{{ base.id }}
+                                    </div>
                                 </td>
 
-                                <!-- ESTADO -->
                                 <td class="py-3 px-4">
                                     {% if base.estado == 'ACTIVA' %}
-                                        <span class="bg-[#A3E6CD] text-emerald-900 text-[10px] font-bold px-2 py-1 rounded-full flex items-center gap-1.5 w-fit">
-                                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse"></span> ACTIVA
+                                        <span class="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2 py-1 rounded-full">
+                                            ACTIVA
                                         </span>
                                     {% else %}
-                                        <span class="bg-slate-100 text-slate-500 text-[10px] font-bold px-2 py-1 rounded-full flex items-center gap-1.5 w-fit border border-slate-200">
-                                            ● CERRADA
+                                        <span class="bg-slate-100 text-slate-600 text-[10px] font-bold px-2 py-1 rounded-full border border-slate-200">
+                                            CERRADA
                                         </span>
                                     {% endif %}
                                 </td>
 
-                                <!-- FECHA CREACIÓN -->
                                 <td class="py-3 px-4 font-medium text-slate-600">
                                     {{ base.fecha_creacion|date:"d/m/Y H:i" }}
                                 </td>
 
-                                <!-- FECHA CIERRE -->
                                 <td class="py-3 px-4 font-medium text-slate-600">
                                     {% if base.fecha_cierre %}
                                         {{ base.fecha_cierre|date:"d/m/Y H:i" }}
                                     {% else %}
-                                        <span class="text-slate-400">—</span>
+                                        —
                                     {% endif %}
                                 </td>
 
-                                <!-- CREADO POR -->
                                 <td class="py-3 px-4 font-medium text-slate-600">
                                     {% if base.creado_por %}
                                         {{ base.creado_por.username }}
                                     {% else %}
-                                        <span class="text-slate-400">—</span>
+                                        —
                                     {% endif %}
                                 </td>
 
-                                <!-- CERRADO POR -->
-                                <td class="py-3 px-4 font-medium text-slate-600">
-                                    {% if base.cerrado_por %}
-                                        {{ base.cerrado_por.username }}
+                                <td class="py-3 px-4 text-center">
+                                    {% if base_seleccionada and base_seleccionada.id == base.id %}
+                                        <span class="bg-blue-50 text-blue-700 border border-blue-200 px-3 py-1.5 rounded-lg font-bold text-[11px] inline-flex items-center gap-1.5">
+                                            <i data-lucide="check-circle" class="w-3.5 h-3.5"></i>
+                                            SELECCIONADA
+                                        </span>
                                     {% else %}
-                                        <span class="text-slate-400">—</span>
+                                        <form method="POST" action="{% url 'inventario:seleccionar_base' %}">
+                                            {% csrf_token %}
+                                            <input type="hidden" name="base_id" value="{{ base.id }}">
+                                            <button type="submit"
+                                                    class="bg-[#2563EB] hover:bg-blue-700 text-white px-3 py-1.5 rounded-lg inline-flex items-center gap-1.5 font-bold text-[11px] shadow-sm transition">
+                                                <i data-lucide="mouse-pointer-click" class="w-3.5 h-3.5"></i>
+                                                Seleccionar
+                                            </button>
+                                        </form>
                                     {% endif %}
                                 </td>
 
-                                <!-- ACCIONES -->
-                                <td class="py-3 px-4">
-                                    <div class="flex justify-center">
-                                        {% if base.estado == 'ACTIVA' %}
-                                            <form method="POST" action="{% url 'inventario:cerrar_base_inventario' base.id %}" onsubmit="return confirmarCierre('{{ base.nombre|escapejs }}');">
-                                                {% csrf_token %}
-                                                <button type="submit" class="bg-rose-600 hover:bg-rose-700 text-white px-3 py-1.5 rounded-lg flex items-center gap-1.5 font-bold text-[11px] shadow-sm transition-colors">
-                                                    <i data-lucide="lock" class="w-3.5 h-3.5"></i> Cerrar base
-                                                </button>
-                                            </form>
-                                        {% else %}
-                                            <span class="bg-slate-50 text-slate-400 border border-slate-200 px-3 py-1.5 rounded-lg font-semibold text-[11px]">
-                                                Sin acciones
-                                            </span>
-                                        {% endif %}
-                                    </div>
-                                </td>
                             </tr>
                         {% endfor %}
                     </tbody>
                 </table>
             </div>
         {% else %}
-            <!-- ================================================= -->
-            <!-- SIN BASES -->
-            <!-- ================================================= -->
-            <div class="p-12 text-center flex flex-col items-center justify-center bg-slate-50/50">
-                <div class="w-16 h-16 bg-white rounded-full shadow-sm flex items-center justify-center mb-4 text-slate-300">
-                    <i data-lucide="package-open" class="w-8 h-8"></i>
-                </div>
-                <h3 class="text-base font-extrabold text-slate-800">No hay bases de inventario</h3>
-                <p class="text-xs text-slate-500 mt-2 max-w-sm mx-auto">
-                    Actualmente no existen bases registradas. Regrese al Control de Sesiones para crear la primera base de inventario.
+            <div class="p-12 text-center bg-slate-50/50">
+                <i data-lucide="database" class="w-10 h-10 mx-auto text-slate-300 mb-3"></i>
+                <h3 class="text-base font-extrabold text-slate-800">
+                    No hay bases principales
+                </h3>
+                <p class="text-xs text-slate-500 mt-2">
+                    Crea una base principal para comenzar a organizar tus inventarios.
                 </p>
-                <a href="{% url 'inventario:panel_sesiones' %}" class="mt-6 bg-[#2563EB] hover:bg-blue-700 text-white px-5 py-2.5 rounded-lg flex items-center gap-2 text-sm font-bold shadow-sm transition">
-                    Ir al Control de Sesiones <i data-lucide="arrow-right" class="w-4 h-4"></i>
-                </a>
+                <button type="button"
+                        onclick="abrirModal('modalNuevaBase')"
+                        class="mt-5 bg-[#2563EB] hover:bg-blue-700 text-white px-5 py-2.5 rounded-lg text-sm font-bold shadow-sm">
+                    Crear primera base
+                </button>
             </div>
         {% endif %}
     </div>
 
+    <!-- SUBBASES DE LA BASE SELECCIONADA -->
+    {% if base_seleccionada %}
+        <div class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+
+            <div class="bg-[#0A192F] text-white px-4 py-3 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div>
+                    <h2 class="text-sm font-bold tracking-wider uppercase">
+                        Subbases del inventario
+                    </h2>
+                    <p class="text-[11px] text-slate-400 mt-1">
+                        Base principal: {{ base_seleccionada.nombre }}
+                    </p>
+                </div>
+
+                {% if base_seleccionada.creado_por_id == request.user.id and base_seleccionada.estado == 'ACTIVA' %}
+                    <button type="button"
+                            onclick="abrirModal('modalNuevaSubbase')"
+                            class="bg-[#2563EB] hover:bg-blue-700 text-white px-4 py-2 rounded-lg flex items-center justify-center gap-2 text-xs font-bold shadow-sm">
+                        <i data-lucide="plus" class="w-4 h-4"></i>
+                        Nueva subbase
+                    </button>
+                {% endif %}
+            </div>
+
+            {% if subbases %}
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-xs text-slate-700">
+                        <thead class="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider text-[10px]">
+                            <tr>
+                                <th class="py-3 px-4">Subbase</th>
+                                <th class="py-3 px-4">Estado</th>
+                                <th class="py-3 px-4">Importación</th>
+                                <th class="py-3 px-4">Conciliación</th>
+                                <th class="py-3 px-4">Creación</th>
+                                <th class="py-3 px-4">Cierre</th>
+                                <th class="py-3 px-4 text-center">Acción</th>
+                            </tr>
+                        </thead>
+
+                        <tbody class="divide-y divide-slate-100">
+                            {% for subbase in subbases %}
+                                <tr class="hover:bg-slate-50 transition">
+
+                                    <td class="py-3 px-4">
+                                        <div class="font-bold text-slate-900">
+                                            {{ subbase.nombre }}
+                                        </div>
+                                        <div class="text-[11px] text-slate-400 mt-0.5">
+                                            ID: #{{ subbase.id }}
+                                        </div>
+                                    </td>
+
+                                    <td class="py-3 px-4">
+                                        {% if subbase.estado == 'ACTIVA' %}
+                                            <span class="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2 py-1 rounded-full">
+                                                ACTIVA
+                                            </span>
+                                        {% else %}
+                                            <span class="bg-slate-100 text-slate-600 text-[10px] font-bold px-2 py-1 rounded-full">
+                                                CERRADA
+                                            </span>
+                                        {% endif %}
+                                    </td>
+
+                                    <td class="py-3 px-4">
+                                        {% if subbase.excel_importado %}
+                                            <span class="text-emerald-700 font-bold">
+                                                <i data-lucide="check-circle" class="w-3.5 h-3.5 inline"></i>
+                                                Importado
+                                            </span>
+                                        {% else %}
+                                            <span class="text-amber-600 font-semibold">
+                                                Pendiente
+                                            </span>
+                                        {% endif %}
+                                    </td>
+
+                                    <td class="py-3 px-4">
+                                        {% if subbase.conciliacion_aplicada %}
+                                            <span class="text-emerald-700 font-bold">
+                                                Aplicada
+                                            </span>
+                                        {% else %}
+                                            <span class="text-slate-400">
+                                                Pendiente
+                                            </span>
+                                        {% endif %}
+                                    </td>
+
+                                    <td class="py-3 px-4 text-slate-600">
+                                        {{ subbase.fecha_creacion|date:"d/m/Y H:i" }}
+                                    </td>
+
+                                    <td class="py-3 px-4 text-slate-600">
+                                        {% if subbase.fecha_cierre %}
+                                            {{ subbase.fecha_cierre|date:"d/m/Y H:i" }}
+                                        {% else %}
+                                            —
+                                        {% endif %}
+                                    </td>
+
+                                    <td class="py-3 px-4 text-center">
+                                        {% if subbase_seleccionada and subbase_seleccionada.id == subbase.id %}
+                                            <span class="bg-blue-50 text-blue-700 border border-blue-200 px-3 py-1.5 rounded-lg font-bold text-[11px] inline-flex items-center gap-1.5">
+                                                <i data-lucide="check-circle" class="w-3.5 h-3.5"></i>
+                                                SELECCIONADA
+                                            </span>
+                                        {% else %}
+                                            <form method="POST" action="{% url 'inventario:seleccionar_subbase' %}">
+                                                {% csrf_token %}
+                                                <input type="hidden" name="subbase_id" value="{{ subbase.id }}">
+                                                <button type="submit"
+                                                        class="bg-[#2563EB] hover:bg-blue-700 text-white px-3 py-1.5 rounded-lg inline-flex items-center gap-1.5 font-bold text-[11px] shadow-sm transition">
+                                                    <i data-lucide="mouse-pointer-click" class="w-3.5 h-3.5"></i>
+                                                    Seleccionar
+                                                </button>
+                                            </form>
+                                        {% endif %}
+                                    </td>
+
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div class="p-10 text-center bg-slate-50/50">
+                    <i data-lucide="package-open" class="w-9 h-9 mx-auto text-slate-300 mb-3"></i>
+                    <h3 class="text-sm font-bold text-slate-800">
+                        Esta base todavía no tiene subbases
+                    </h3>
+                    <p class="text-xs text-slate-500 mt-2">
+                        {% if base_seleccionada.creado_por_id == request.user.id %}
+                            Crea una subbase para importar un Excel y comenzar un inventario independiente.
+                        {% else %}
+                            Esta base todavía no tiene inventarios asociados.
+                        {% endif %}
+                    </p>
+                </div>
+            {% endif %}
+        </div>
+
+        <!-- SUBBASE SELECCIONADA -->
+        {% if subbase_seleccionada %}
+            <div class="bg-white border border-blue-200 rounded-xl shadow-sm p-4">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                    <div>
+                        <p class="text-[10px] uppercase tracking-wider font-bold text-blue-600">
+                            Inventario seleccionado
+                        </p>
+                        <h3 class="text-lg font-black text-slate-900 mt-1">
+                            {{ subbase_seleccionada.nombre }}
+                        </h3>
+                        <p class="text-xs text-slate-500 mt-1">
+                            Pertenece a {{ base_seleccionada.nombre }}
+                        </p>
+                    </div>
+
+                    {% if subbase_seleccionada.estado == 'ACTIVA' and not subbase_seleccionada.conciliacion_aplicada %}
+                        <span class="bg-emerald-100 text-emerald-800 px-3 py-2 rounded-lg text-xs font-bold">
+                            <i data-lucide="check-circle" class="w-4 h-4 inline mr-1"></i>
+                            Disponible para trabajar
+                        </span>
+                    {% else %}
+                        <span class="bg-slate-100 text-slate-600 px-3 py-2 rounded-lg text-xs font-bold">
+                            <i data-lucide="lock" class="w-4 h-4 inline mr-1"></i>
+                            Consulta histórica
+                        </span>
+                    {% endif %}
+                </div>
+            </div>
+        {% endif %}
+
+    {% else %}
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-6 text-center">
+            <i data-lucide="mouse-pointer-click" class="w-8 h-8 mx-auto text-slate-400 mb-2"></i>
+            <p class="text-sm font-bold text-slate-700">
+                Selecciona una base principal
+            </p>
+            <p class="text-xs text-slate-500 mt-1">
+                Aquí aparecerán las subbases y los inventarios independientes de la base seleccionada.
+            </p>
+        </div>
+    {% endif %}
+
 </div>
 
-<!-- ========================================================= -->
-<!-- MODAL NUEVA BASE DE INVENTARIO -->
-<!-- ========================================================= -->
-<div id="modalNuevaBase" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm px-4 transition-opacity">
-    <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden transform scale-100 transition-transform">
+<!-- MODAL ABRIR INVENTARIO -->
+<div id="modalNuevaBase"
+     class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm px-4">
 
-        <!-- ENCABEZADO -->
-        <div class="bg-[#0A192F] px-6 py-4 flex items-center justify-between border-b border-slate-700">
+    <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden">
+
+        <div class="bg-[#0A192F] px-6 py-4 flex items-center justify-between">
             <div>
-                <h3 class="text-base font-extrabold text-white">Nueva Base de Inventario</h3>
-                <p class="text-[11px] text-slate-400 mt-0.5">Cree una nueva base para iniciar un ciclo de inventario.</p>
+                <h3 class="text-base font-extrabold text-white">
+                    Abrir inventario
+                </h3>
+                <p class="text-[11px] text-slate-400 mt-0.5">
+                    Selecciona la bodega donde realizarás el conteo.
+                </p>
             </div>
-            <button type="button" onclick="cerrarModalNuevaBase()" class="text-slate-400 hover:text-white transition-colors text-2xl font-bold p-1 leading-none focus:outline-none" aria-label="Cerrar">
+
+            <button type="button"
+                    onclick="cerrarModal('modalNuevaBase')"
+                    class="text-slate-400 hover:text-white text-2xl font-bold"
+                    aria-label="Cerrar">
                 &times;
             </button>
         </div>
 
-        <!-- FORMULARIO -->
-        <form action="{% url 'inventario:crear_base_inventario' %}" method="POST">
+        <form action="{% url 'inventario:crear_base_inventario' %}"
+              method="POST">
+
             {% csrf_token %}
+
             <div class="p-6">
-                <label for="nombre_base" class="block text-sm font-bold text-slate-700 mb-2">
-                    Nombre de la base
+
+                <label for="bodega_id"
+                       class="block text-sm font-bold text-slate-700 mb-2">
+                    Bodega disponible
                 </label>
-                <input id="nombre_base" type="text" name="nombre_base" placeholder="Ej: Inventario General Agosto 2026"
-                       class="w-full px-4 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:border-[#2563EB] text-sm shadow-sm transition-all" autocomplete="off">
-                <p class="text-xs text-slate-400 mt-2">
-                    Si no ingresa un nombre, el sistema generará uno automáticamente.
-                </p>
+
+                <select id="bodega_id"
+                        name="bodega_id"
+                        required
+                        class="w-full px-4 py-3 rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-[#2563EB] text-sm">
+
+                    <option value="">
+                        Selecciona una bodega
+                    </option>
+
+                    {% for bodega in bodegas_disponibles %}
+                        <option value="{{ bodega.id }}">
+                            {{ bodega.nombre }} ({{ bodega.sigla }})
+                        </option>
+                    {% endfor %}
+
+                </select>
+
+                <div class="mt-4 rounded-lg bg-blue-50 border border-blue-100 p-3">
+                    <p class="text-xs text-blue-800">
+                        El nombre del inventario y la fecha se generarán
+                        automáticamente al abrirlo.
+                    </p>
+                    <p class="text-xs text-blue-700 mt-1">
+                        Una bodega no puede tener dos inventarios abiertos
+                        simultáneamente.
+                    </p>
+                </div>
+
             </div>
 
-            <!-- ACCIONES -->
             <div class="px-6 py-4 bg-slate-50 border-t border-slate-200 flex justify-end gap-3">
-                <button type="button" onclick="cerrarModalNuevaBase()" class="px-4 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 font-bold text-sm hover:bg-slate-100 transition-colors">
+
+                <button type="button"
+                        onclick="cerrarModal('modalNuevaBase')"
+                        class="px-4 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 font-bold text-sm">
                     Cancelar
                 </button>
-                <button type="submit" class="px-5 py-2 rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white font-bold text-sm shadow-sm transition-colors">
-                    Crear Base
+
+                <button type="submit"
+                        class="px-5 py-2 rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white font-bold text-sm">
+                    Abrir inventario
+                </button>
+
+            </div>
+
+        </form>
+    </div>
+</div>
+
+<!-- MODAL NUEVA SUBBASE -->
+{% if base_seleccionada and base_seleccionada.creado_por_id == request.user.id and base_seleccionada.estado == 'ACTIVA' %}
+<div id="modalNuevaSubbase"
+     class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm px-4">
+
+    <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden">
+
+        <div class="bg-[#0A192F] px-6 py-4 flex items-center justify-between">
+            <div>
+                <h3 class="text-base font-extrabold text-white">
+                    Nueva subbase de inventario
+                </h3>
+                <p class="text-[11px] text-slate-400 mt-0.5">
+                    Base principal: {{ base_seleccionada.nombre }}
+                </p>
+            </div>
+            <button type="button"
+                    onclick="cerrarModal('modalNuevaSubbase')"
+                    class="text-slate-400 hover:text-white text-2xl font-bold"
+                    aria-label="Cerrar">
+                &times;
+            </button>
+        </div>
+
+        <form action="{% url 'inventario:crear_subbase' %}" method="POST">
+            {% csrf_token %}
+
+            <div class="p-6">
+                <label for="nombre_subbase" class="block text-sm font-bold text-slate-700 mb-2">
+                    Nombre de la subbase
+                </label>
+                <input id="nombre_subbase"
+                       type="text"
+                       name="nombre_subbase"
+                       maxlength="150"
+                       required
+                       placeholder="Ej: Conteo duchas"
+                       class="w-full px-4 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#2563EB] text-sm"
+                       autocomplete="off">
+
+                <div class="mt-3 p-3 bg-blue-50 border border-blue-100 rounded-lg">
+                    <p class="text-xs text-blue-800 leading-relaxed">
+                        Cada subbase tendrá su propio Excel, productos asociados, sesiones, conteos, novedades e historial. Los códigos de barras podrán repetirse en otras subbases sin generar conflictos.
+                    </p>
+                </div>
+            </div>
+
+            <div class="px-6 py-4 bg-slate-50 border-t border-slate-200 flex justify-end gap-3">
+                <button type="button"
+                        onclick="cerrarModal('modalNuevaSubbase')"
+                        class="px-4 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 font-bold text-sm">
+                    Cancelar
+                </button>
+                <button type="submit"
+                        class="px-5 py-2 rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white font-bold text-sm">
+                    Crear subbase
                 </button>
             </div>
         </form>
     </div>
 </div>
+{% endif %}
 
-<!-- ========================================================= -->
-<!-- SCRIPTS Y CONFIRMACIÓN -->
-<!-- ========================================================= -->
+<!-- SCRIPTS -->
 <script>
-    function abrirModalNuevaBase() {
-        const modal = document.getElementById('modalNuevaBase');
+    function abrirModal(id) {
+        const modal = document.getElementById(id);
+
+        if (!modal) return;
+
         modal.classList.remove('hidden');
         modal.classList.add('flex');
-
-        const campoNombre = document.getElementById('nombre_base');
-        if (campoNombre) {
-            setTimeout(() => campoNombre.focus(), 100);
-        }
         document.body.style.overflow = 'hidden';
+
+        const input = modal.querySelector('input[type="text"]');
+
+        if (input) {
+            setTimeout(() => input.focus(), 100);
+        }
     }
 
-    function cerrarModalNuevaBase() {
-        const modal = document.getElementById('modalNuevaBase');
+    function cerrarModal(id) {
+        const modal = document.getElementById(id);
+
+        if (!modal) return;
+
         modal.classList.add('hidden');
         modal.classList.remove('flex');
         document.body.style.overflow = 'auto';
     }
 
-    document.getElementById('modalNuevaBase').addEventListener('click', function(event) {
-        if (event.target === this) cerrarModalNuevaBase();
+    document.querySelectorAll('[id^="modal"]').forEach(modal => {
+        modal.addEventListener('click', function(event) {
+            if (event.target === this) {
+                cerrarModal(this.id);
+            }
+        });
     });
 
     document.addEventListener('keydown', function(event) {
-        if (event.key === 'Escape') cerrarModalNuevaBase();
+        if (event.key === 'Escape') {
+            document.querySelectorAll('[id^="modal"]').forEach(modal => {
+                cerrarModal(modal.id);
+            });
+        }
     });
-
-    function confirmarCierre(nombreBase) {
-        return confirm(
-            "¿Está seguro de cerrar la base de inventario '" + nombreBase + "'?\n\n" +
-            "Al cerrar la base:\n" +
-            "• Se guardará una fotografía histórica del inventario.\n" +
-            "• Se registrará la fecha y usuario de cierre.\n" +
-            "• Los productos del Maestro NO serán eliminados.\n" +
-            "• Los conteos históricos serán conservados.\n" +
-            "• La base quedará cerrada definitivamente.\n\n" +
-            "¿Desea continuar?"
-        );
-    }
 </script>
 
 {% endblock %}

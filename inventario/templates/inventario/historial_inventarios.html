@@ -1,0 +1,379 @@
+{% extends 'inventario/base.html' %}
+
+{% block title %}Historial de Inventarios | Boccherini{% endblock %}
+
+{% block content %}
+
+<div class="max-w-[1500px] w-full mx-auto space-y-5">
+
+    <!-- ENCABEZADO -->
+    <div class="bg-white border border-slate-200 rounded-xl shadow-sm p-5">
+        <div class="flex items-center gap-3">
+            <div class="p-3 rounded-xl bg-slate-100 text-slate-700">
+                <i data-lucide="archive" class="w-7 h-7"></i>
+            </div>
+            <div>
+                <h1 class="text-xl font-black text-slate-900">
+                    Historial de Inventarios
+                </h1>
+                <p class="text-sm text-slate-500 mt-1">
+                    Consulta de bases cerradas, subbases, sesiones y resultados históricos.
+                </p>
+            </div>
+        </div>
+
+        <div class="mt-4 p-3 rounded-lg border border-blue-100 bg-blue-50 text-blue-800 text-xs">
+            <i data-lucide="lock" class="w-4 h-4 inline mr-1"></i>
+            Este módulo es exclusivamente de consulta. Los registros históricos no se pueden modificar ni eliminar.
+        </div>
+    </div>
+
+    <!-- BASES CERRADAS -->
+    <section class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+
+        <div class="bg-[#0A192F] text-white px-4 py-3">
+            <h2 class="font-bold text-sm uppercase tracking-wider">
+                Bases con historial de inventario
+            </h2>
+            <p class="text-xs text-slate-400 mt-1">
+                Selecciona una base para consultar sus subbases.
+            </p>
+        </div>
+
+        {% if bases %}
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs">
+                    <thead class="bg-slate-50 text-slate-500 uppercase text-[10px]">
+                        <tr>
+                            <th class="p-3">Base principal</th>
+                            <th class="p-3">Estado</th>
+                            <th class="p-3">Creación</th>
+                            <th class="p-3">Cierre</th>
+                            <th class="p-3">Responsable</th>
+                            <th class="p-3 text-center">Consulta</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        {% for base in bases %}
+                            <tr class="hover:bg-slate-50">
+                                <td class="p-3">
+                                    <strong class="text-slate-900">{{ base.nombre }}</strong>
+                                    <div class="text-slate-400">ID: #{{ base.id }}</div>
+                                </td>
+                                <td class="p-3">
+                                    {% if base.estado == 'CERRADA' %}
+                                        <span class="text-slate-700 font-bold">Cerrada</span>
+                                    {% else %}
+                                        <span class="text-amber-700 font-bold">Activa</span>
+                                    {% endif %}
+                                </td>
+                                <td class="p-3 text-slate-600">
+                                    {{ base.fecha_creacion|date:"d/m/Y H:i" }}
+                                </td>
+                                <td class="p-3 text-slate-600">
+                                    {{ base.fecha_cierre|date:"d/m/Y H:i"|default:"—" }}
+                                </td>
+                                <td class="p-3 text-slate-600">
+                                    {% if base.cerrado_por %}
+                                        {{ base.cerrado_por.username }}
+                                    {% else %}
+                                        —
+                                    {% endif %}
+                                </td>
+                                <td class="p-3 text-center">
+                                    <div class="flex flex-wrap items-center justify-center gap-2">
+
+                                        <a href="?base_id={{ base.id }}"
+                                           class="inline-flex items-center gap-1 bg-blue-600 hover:bg-blue-700 text-white px-3 py-2 rounded-lg font-bold">
+                                            <i data-lucide="eye" class="w-4 h-4"></i>
+                                            Consultar
+                                        </a>
+
+                                        {% if base.puede_descargar_excel %}
+                                            <a href="{% url 'inventario:exportar_base_excel_historial' base.id %}"
+                                               class="inline-flex items-center gap-1 bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-2 rounded-lg font-bold">
+                                                <i data-lucide="download" class="w-4 h-4"></i>
+                                                Descargar Excel
+                                            </a>
+                                        {% endif %}
+
+                                    </div>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="p-10 text-center">
+                <i data-lucide="archive" class="w-10 h-10 mx-auto text-slate-300"></i>
+                <p class="font-bold text-slate-700 mt-3">
+                    Todavía no hay bases con historial disponible.
+                </p>
+                <p class="text-xs text-slate-500 mt-1">
+                    Las bases aparecerán aquí cuando finalice su ciclo de inventario.
+                </p>
+            </div>
+        {% endif %}
+    </section>
+
+    <!-- SUBBASES -->
+    {% if base_seleccionada %}
+        <section class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+
+            <div class="bg-slate-800 text-white p-4">
+                <p class="text-[10px] uppercase tracking-wider text-slate-400">
+                    Base histórica seleccionada
+                </p>
+                <h2 class="text-lg font-black">{{ base_seleccionada.nombre }}</h2>
+            </div>
+
+            <div class="p-4">
+                <h3 class="font-bold text-slate-800 text-sm mb-3">
+                    Subbases del inventario
+                </h3>
+
+                {% if subbases %}
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs">
+                            <thead class="bg-slate-50 text-slate-500 uppercase text-[10px]">
+                                <tr>
+                                    <th class="p-3">Subbase</th>
+                                    <th class="p-3">Estado</th>
+                                    <th class="p-3">Conciliación</th>
+                                    <th class="p-3">Fecha de cierre</th>
+                                    <th class="p-3 text-center">Consulta</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                {% for subbase in subbases %}
+                                    <tr class="hover:bg-slate-50">
+                                        <td class="p-3 font-bold text-slate-800">
+                                            {{ subbase.nombre }}
+                                        </td>
+                                        <td class="p-3">
+                                            {{ subbase.get_estado_display }}
+                                        </td>
+                                        <td class="p-3">
+                                            {% if subbase.conciliacion_aplicada %}
+                                                <span class="text-emerald-700 font-bold">Aplicada</span>
+                                            {% else %}
+                                                <span class="text-amber-700 font-bold">Pendiente</span>
+                                            {% endif %}
+                                        </td>
+                                        <td class="p-3 text-slate-600">
+                                            {{ subbase.fecha_cierre|date:"d/m/Y H:i"|default:"—" }}
+                                        </td>
+                                        <td class="p-3 text-center">
+                                            <a href="?base_id={{ base_seleccionada.id }}&subbase_id={{ subbase.id }}"
+                                               class="inline-flex items-center gap-1 bg-blue-600 hover:bg-blue-700 text-white px-3 py-2 rounded-lg font-bold">
+                                                <i data-lucide="eye" class="w-4 h-4"></i>
+                                                Ver sesiones
+                                            </a>
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <p class="text-sm text-slate-500 py-5">
+                        Esta base no tiene subbases registradas.
+                    </p>
+                {% endif %}
+            </div>
+        </section>
+    {% endif %}
+
+    <!-- SESIONES E HISTORIAL FINAL -->
+    {% if subbase_seleccionada %}
+        <section class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+
+            <div class="bg-slate-800 text-white p-4">
+                <p class="text-[10px] uppercase tracking-wider text-slate-400">
+                    Subbase histórica
+                </p>
+                <h2 class="text-lg font-black">{{ subbase_seleccionada.nombre }}</h2>
+                <p class="text-xs text-slate-300 mt-1">
+                    {{ base_seleccionada.nombre }}
+                </p>
+            </div>
+
+            <div class="p-4">
+                <h3 class="font-bold text-slate-800 text-sm mb-3">
+                    Sesiones conservadas
+                </h3>
+
+                {% if sesiones %}
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs">
+                            <thead class="bg-slate-50 text-slate-500 uppercase text-[10px]">
+                                <tr>
+                                    <th class="p-3">Sesión</th>
+                                    <th class="p-3">Estado</th>
+                                    <th class="p-3">Fecha inicial</th>
+                                    <th class="p-3">Fecha final</th>
+                                    <th class="p-3">Responsable</th>
+                                    <th class="p-3 text-center">Conteos</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                {% for sesion in sesiones %}
+                                    <tr class="hover:bg-slate-50">
+                                        <td class="p-3 font-bold text-slate-800">
+                                            {{ sesion.nombre }}
+                                        </td>
+                                        <td class="p-3">{{ sesion.get_estado_display }}</td>
+                                        <td class="p-3 text-slate-600">
+                                            {{ sesion.fecha_inicio|date:"d/m/Y H:i" }}
+                                        </td>
+                                        <td class="p-3 text-slate-600">
+                                            {{ sesion.fecha_fin|date:"d/m/Y H:i"|default:"—" }}
+                                        </td>
+                                        <td class="p-3 text-slate-600">
+                                            {{ sesion.creado_por.username }}
+                                        </td>
+                                        <td class="p-3 text-center">
+                                            <a href="?base_id={{ base_seleccionada.id }}&subbase_id={{ subbase_seleccionada.id }}&sesion_id={{ sesion.id }}"
+                                               class="inline-flex items-center gap-1 bg-slate-800 hover:bg-slate-900 text-white px-3 py-2 rounded-lg font-bold">
+                                                <i data-lucide="list" class="w-4 h-4"></i>
+                                                Ver conteo
+                                            </a>
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <p class="text-sm text-slate-500 py-4">
+                        No hay sesiones registradas en esta subbase.
+                    </p>
+                {% endif %}
+            </div>
+
+            <!-- CONCILIACIÓN FINAL -->
+            <div class="border-t border-slate-200 p-4">
+                <h3 class="font-bold text-slate-800 text-sm mb-3">
+                    Resultado final de conciliación
+                </h3>
+
+                {% if historial_productos %}
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs">
+                            <thead class="bg-slate-50 text-slate-500 uppercase text-[10px]">
+                                <tr>
+                                    <th class="p-3">Código de barras</th>
+                                    <th class="p-3">Referencia</th>
+                                    <th class="p-3">Descripción</th>
+                                    <th class="p-3 text-right">Stock</th>
+                                    <th class="p-3 text-right">Cantidad final</th>
+                                    <th class="p-3 text-right">Diferencia</th>
+                                    <th class="p-3">Sesión definitiva</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                {% for item in historial_productos %}
+                                    <tr>
+                                        <td class="p-3">{{ item.codigo_barras }}</td>
+                                        <td class="p-3">{{ item.numero_articulo|default:"—" }}</td>
+                                        <td class="p-3 font-medium">{{ item.descripcion }}</td>
+                                        <td class="p-3 text-right">{{ item.stock_teorico }}</td>
+                                        <td class="p-3 text-right font-bold">{{ item.cantidad_contada }}</td>
+                                        <td class="p-3 text-right font-bold {% if item.diferencia < 0 %}text-rose-600{% elif item.diferencia > 0 %}text-emerald-600{% else %}text-slate-500{% endif %}">
+                                            {{ item.diferencia }}
+                                        </td>
+                                        <td class="p-3">
+                                            {% if item.sesion_final %}
+                                                <a href="?base_id={{ base_seleccionada.id }}&subbase_id={{ subbase_seleccionada.id }}&sesion_id={{ item.sesion_final_id }}"
+                                                   class="text-blue-700 hover:text-blue-900 font-bold underline">
+                                                    {{ item.sesion_final.nombre }}
+                                                </a>
+                                            {% else %}
+                                                <span class="text-slate-400">
+                                                    No identificada (historial anterior)
+                                                </span>
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <p class="text-sm text-slate-500 py-4">
+                        Esta subbase no tiene una fotografía final de conciliación registrada.
+                    </p>
+                {% endif %}
+            </div>
+        </section>
+    {% endif %}
+
+    <!-- DETALLE DE SESIÓN -->
+    {% if sesion_seleccionada %}
+        <section class="bg-white border border-blue-200 rounded-xl shadow-sm overflow-hidden">
+            <div class="bg-blue-50 border-b border-blue-100 p-4">
+                <p class="text-[10px] uppercase tracking-wider font-bold text-blue-600">
+                    Detalle histórico de sesión
+                </p>
+                <h2 class="text-lg font-black text-slate-900">
+                    {{ sesion_seleccionada.nombre }}
+                </h2>
+            </div>
+
+            <div class="p-4">
+                <p class="text-xs text-slate-500 mb-3">
+                    Productos registrados en esta sesión: {{ conteos|length }}
+                </p>
+
+                {% if conteos %}
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs">
+                            <thead class="bg-slate-50 text-slate-500 uppercase text-[10px]">
+                                <tr>
+                                    <th class="p-3">Código de barras</th>
+                                    <th class="p-3">Referencia</th>
+                                    <th class="p-3">Descripción</th>
+                                    <th class="p-3 text-right">Cantidad</th>
+                                    <th class="p-3">Fecha de conteo</th>
+                                    <th class="p-3">Usuario</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                {% for conteo in conteos %}
+                                    <tr>
+                                        <td class="p-3">
+                                            {{ conteo.base_producto.codigo_barras }}
+                                        </td>
+                                        <td class="p-3">
+                                            {{ conteo.base_producto.numero_articulo }}
+                                        </td>
+                                        <td class="p-3 font-medium">
+                                            {{ conteo.base_producto.descripcion }}
+                                        </td>
+                                        <td class="p-3 text-right font-black">
+                                            {{ conteo.cantidad }}
+                                        </td>
+                                        <td class="p-3 text-slate-600">
+                                            {{ conteo.fecha_conteo|date:"d/m/Y H:i:s" }}
+                                        </td>
+                                        <td class="p-3 text-slate-600">
+                                            {{ conteo.usuario.username }}
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <p class="text-sm text-slate-500 py-4">
+                        Esta sesión no tiene conteos registrados.
+                    </p>
+                {% endif %}
+            </div>
+        </section>
+    {% endif %}
+
+</div>
+
+{% endblock %}

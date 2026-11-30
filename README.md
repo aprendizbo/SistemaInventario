@@ -1,52 +1,49 @@
 # Sistema de Inventario
 
-Sistema web de gestión y control de inventario desarrollado con **Python y Django**, orientado a administrar productos, ubicaciones, movimientos y procesos de inventario mediante una plataforma centralizada.
+Sistema web de gestión y control de inventario desarrollado con Python y Django, orientado a la administración de productos, auditoría, conteo físico y conciliación de existencias.
 
 ## Descripción
 
-El Sistema de Inventario permite gestionar la información de los productos y realizar operaciones de control, seguimiento y conciliación de existencias. Su arquitectura modular facilita la administración de los diferentes procesos y la trazabilidad de las operaciones realizadas.
+El Sistema de Inventario permite administrar productos, crear bases de inventario, realizar sesiones de conteo físico, registrar novedades y conciliar las cantidades contadas frente al stock teórico.
+
+El sistema conserva la trazabilidad de las operaciones mediante registros de auditoría e historial de las bases conciliadas.
 
 ## Funcionalidades principales
 
 - **Gestión de productos:** administración de códigos de barras, números de artículo, descripciones, precios y existencias teóricas.
-- **Gestión de ubicaciones:** organización de productos según sus ubicaciones físicas.
-- **Bases de inventario:** creación, administración y cierre de bases de inventario.
-- **Sesiones de inventario:** gestión de sesiones y registro de conteos.
-- **Conciliación:** comparación de existencias teóricas y cantidades contabilizadas.
-- **Entradas y salidas:** registro y seguimiento de movimientos de inventario.
-- **Transferencias:** administración de movimientos entre ubicaciones.
+- **Importación de productos:** carga de información mediante archivos Excel con la estructura establecida por el sistema.
+- **Bases de inventario:** creación, administración y cierre de bases.
+- **Sesiones de inventario:** gestión de sesiones y registro de conteos físicos.
+- **Escaneo de productos:** lectura de códigos de barras y registro de cantidades contadas.
+- **Conciliación:** comparación de existencias teóricas con cantidades contabilizadas y determinación de consensos.
 - **Novedades:** registro y gestión de novedades relacionadas con el inventario.
-- **Historial:** conservación de información histórica de productos y operaciones.
-- **Auditoría:** seguimiento de las operaciones realizadas en el sistema.
-- **Reportes:** consulta y exportación de información del inventario.
+- **Historial:** conservación de los resultados de las bases conciliadas.
+- **Auditoría:** seguimiento de las operaciones realizadas por los usuarios.
+- **Reportes y exportaciones:** consulta y exportación de resultados de conteos y conciliaciones a Excel.
+- **Administración de usuarios:** gestión de los accesos al sistema.
 
 ## Tecnologías utilizadas
 
 | Tecnología | Aplicación |
 |---|---|
-| Python 3.12 | Lenguaje de programación |
+| Python | Lenguaje de programación |
 | Django 5.2.17 | Framework backend |
-| MySQL | Sistema gestor de base de datos |
-| Gunicorn 23 | Servidor de aplicaciones |
-| Docker | Contenerización |
+| MariaDB | Sistema gestor de base de datos |
 | HTML y CSS | Interfaz web |
 | JavaScript | Interactividad de la interfaz |
 | Tailwind CSS | Estilos de interfaz |
 | django-import-export | Importación y exportación de datos |
-| Pandas y OpenPyXL | Procesamiento de archivos Excel |
-| QRCode | Generación de códigos QR |
+| OpenPyXL | Procesamiento de archivos Excel |
 
 ## Estructura del proyecto
 
 ```text
 SistemaInventario/
-│
 ├── core/
 │   ├── settings.py
 │   ├── urls.py
 │   ├── asgi.py
 │   └── wsgi.py
-│
 ├── inventario/
 │   ├── migrations/
 │   ├── models/
@@ -59,18 +56,8 @@ SistemaInventario/
 │   ├── signals.py
 │   ├── urls.py
 │   └── utils.py
-│
-├── auditoria/
-│   ├── migrations/
-│   ├── models.py
-│   ├── admin.py
-│   └── apps.py
-│
 ├── static/
-├── Dockerfile
-├── .dockerignore
-├── .env.example
-├── .gitignore
+├── respaldos/
 ├── manage.py
 ├── requirements.txt
 └── README.md
@@ -80,15 +67,10 @@ SistemaInventario/
 
 Para ejecutar el proyecto localmente se requiere:
 
-- Python 3.12.
-- MySQL.
+- Python.
+- MariaDB.
 - Git.
 - Un entorno virtual de Python.
-
-Para la ejecución mediante contenedores:
-
-- Docker Desktop o Docker Engine.
-- Un servidor MySQL accesible desde el contenedor.
 
 ## Instalación local
 
@@ -126,8 +108,8 @@ DEBUG=True
 ALLOWED_HOSTS=localhost,127.0.0.1
 
 DB_NAME=nombre_base_datos
-DB_USER=usuario_mysql
-DB_PASSWORD=contrasena_mysql
+DB_USER=usuario_mariadb
+DB_PASSWORD=contrasena_mariadb
 DB_HOST=127.0.0.1
 DB_PORT=3306
 ```
@@ -158,42 +140,6 @@ Abrir en el navegador:
 http://127.0.0.1:8000/
 ```
 
-## Ejecución con Docker
-
-El proyecto incluye un `Dockerfile` para construir una imagen de la aplicación y ejecutar Django mediante Gunicorn.
-
-### 1. Construir la imagen
-
-```bash
-docker build -t sistema-inventario:prueba .
-```
-
-### 2. Ejecutar el contenedor
-
-Si MySQL está instalado directamente en Windows y el contenedor debe conectarse a ese servidor:
-
-```powershell
-docker run --rm --env-file .env -e DB_HOST=host.docker.internal -p 8004:8000 sistema-inventario:prueba
-```
-
-Acceder desde el navegador:
-
-```text
-http://localhost:8004/
-```
-
-### Configuración de conexión MySQL
-
-Cuando Django se ejecuta dentro de Docker, `127.0.0.1` hace referencia al propio contenedor.
-
-En el entorno de prueba con MySQL instalado en Windows se verificó la conexión utilizando:
-
-```dotenv
-DB_HOST=host.docker.internal
-```
-
-Este valor corresponde a la arquitectura de prueba local. En otros entornos debe configurarse la dirección o el nombre del servicio donde se encuentre MySQL.
-
 ## Migraciones de base de datos
 
 El proyecto utiliza el sistema de migraciones de Django para administrar la evolución de sus modelos.
@@ -219,8 +165,8 @@ python manage.py makemigrations --check --dry-run
 ## Seguridad
 
 - Las claves y credenciales se administran mediante variables de entorno.
-- El archivo `.env` está excluido del control de versiones.
-- Las bases de datos locales y los respaldos están excluidos de Git.
+- El archivo `.env` debe estar excluido del control de versiones.
+- Las bases de datos locales y los respaldos deben protegerse y excluirse de Git.
 - Para producción se deben configurar correctamente `DEBUG`, `ALLOWED_HOSTS`, HTTPS y las opciones de seguridad de Django.
 - No se deben publicar datos reales de productos, usuarios o empleados.
 

@@ -1,4 +1,4 @@
-import os
+﻿import os
 from pathlib import Path
 from dotenv import load_dotenv
 
@@ -26,13 +26,12 @@ ALLOWED_HOSTS = [
 ]
 
 INSTALLED_APPS = [
-    'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-    'inventario',
+    'inventario.apps.InventarioConfig',
     'auditoria',
     'import_export',
 ]
@@ -79,7 +78,7 @@ DATABASES = {
             'init_command': "SET sql_mode='STRICT_TRANS_TABLES'",
         },
         'TEST': {
-            'NAME': 'test_sistema_inventario_db',
+            'NAME': 'test_sistema_inventario_db_v2',
         },
     }
 }
@@ -133,3 +132,6 @@ SECURE_HSTS_INCLUDE_SUBDOMAINS = (
 SECURE_HSTS_PRELOAD = (
     os.getenv('SECURE_HSTS_PRELOAD', 'False').lower() == 'true'
 )
+
+# Avisos conocidos de MariaDB para campos generados.
+SILENCED_SYSTEM_CHECKS = ['mysql.W003']

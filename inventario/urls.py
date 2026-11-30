@@ -1,35 +1,45 @@
 from django.urls import path
-from django.contrib.auth import views as auth_views  # <-- Sistema de autenticación nativo
+from django.contrib.auth import views as auth_views
 from . import views
 
 app_name = 'inventario'
 
 urlpatterns = [
     # ==========================================
-    # AUTENTICACIÓN (100% Personalizada, sin /admin/)
+    # AUTENTICACIÓN
     # ==========================================
-    path('login/', auth_views.LoginView.as_view(template_name='inventario/login.html'), name='login'),
-    path('logout/', auth_views.LogoutView.as_view(next_page='inventario:login'), name='logout'),
-
-    # Ruta para la página principal que lista los productos (Maestro global)
-    path('', views.lista_productos, name='lista_productos'),
-
-    # Ruta de Inventario Operativo agregada
-    path('operativo/', views.inventario_operativo, name='inventario_operativo'),
-
-    # Ruta para distribuir stock de un producto
     path(
-        'operativo/distribuir/<int:producto_id>/',
-        views.distribuir_stock,
-        name='distribuir_stock'
+        'login/',
+        auth_views.LoginView.as_view(template_name='inventario/login.html'),
+        name='login'
+    ),
+    path(
+        'logout/',
+        auth_views.LogoutView.as_view(next_page='inventario:login'),
+        name='logout'
     ),
 
-    # El tablero corporativo para elegir la sesión de trabajo antes de escanear
-    path('sesiones/', views.panel_sesiones, name='panel_sesiones'),
+    # ==========================================
+    # PRODUCTOS - CATÁLOGO MAESTRO GLOBAL
+    # ==========================================
+    path('', views.lista_productos, name='lista_productos'),
+    path(
+        'productos/<int:producto_id>/editar/',
+        views.editar_producto,
+        name='editar_producto'
+    ),
+    path('importar/', views.importar_productos, name='importar_productos'),
+    path('exportar-excel/', views.exportar_excel, name='exportar_excel'),
 
     # ==========================================
-    # GESTIÓN DE SESIONES
+    # INVENTARIO OPERATIVO
     # ==========================================
+    path('operativo/', views.inventario_operativo, name='inventario_operativo'),
+
+    # ==========================================
+    # SESIONES DE INVENTARIO
+    # ==========================================
+    path('sesiones/', views.panel_sesiones, name='panel_sesiones'),
     path('sesiones/crear/', views.crear_sesion, name='crear_sesion'),
     path(
         'sesiones/modificar-nombre/<int:sesion_id>/',
@@ -46,120 +56,24 @@ urlpatterns = [
         views.eliminar_sesion,
         name='eliminar_sesion'
     ),
-
-    # ==========================================
-    # ADMINISTRACIÓN PROPIA (CRUD, Sincronizaciones y Auditoría)
-    # ==========================================
-    path('productos/crear/', views.crear_producto, name='crear_producto'),
     path(
-        'productos/<int:producto_id>/editar/',
-        views.editar_producto,
-        name='editar_producto'
-    ),
-    path('importar/', views.importar_productos, name='importar_productos'),
-
-    path('entradas/', views.registrar_entrada, name='registrar_entrada'),
-    path('salidas/', views.registrar_salida, name='registrar_salida'),
-    path('kardex/', views.kardex, name='kardex'),
-    path('transferencias/', views.lista_transferencias, name='lista_transferencias'),
-    path('transferencias/registrar/', views.registrar_transferencia, name='registrar_transferencia'),
-
-    path('exportar-excel/', views.exportar_excel, name='exportar_excel'),
-    path('auditoria/', views.historial_auditoria, name='historial_auditoria'),
-
-    # Monitor en vivo para supervisores y soporte TI
-    path('novedades/', views.lista_novedades, name='lista_novedades'),
-
-    # Resolver novedades en caliente
-    path('novedades/<int:novedad_id>/asociar/', views.asociar_novedad, name='asociar_novedad'),
-    path('novedades/<int:novedad_id>/crear-nuevo/', views.crear_desde_novedad, name='crear_desde_novedad'),
-    path('novedades/<int:novedad_id>/rechazar/', views.rechazar_novedad, name='rechazar_novedad'),
-
-    # ==========================================
-    # ESCANEO Y API
-    # ==========================================
-    # El escáner recibe de forma obligatoria el ID de la sesión en la URL
-    path('escaner/<int:sesion_id>/', views.pantalla_escaner, name='pantalla_escaner'),
-
-    # Ruta API para procesar el escaneo (la que sigue llamando tu fetch de JS)
-    path('procesar-escaneo/', views.procesar_escaneo, name='procesar_escaneo'),
-
-    # ==========================================
-    # REPORTES Y CONCILIACIÓN
-    # ==========================================
-    path(
-        'sesiones/<int:sesion_id>/exportar/',
+        'sesiones/<int:sesion_id>/exportar-conteo-csv/',
         views.exportar_conteo_csv,
-        name='exportar_conteo_csv',
-    ),
-    path(
-        'bases/<int:base_id>/conciliacion/',
-        views.conciliacion_base,
-        name='conciliacion_base',
-    ),
-    path(
-        'bases/<int:base_id>/aplicar-conciliacion/',
-        views.aplicar_conciliacion_base,
-        name='aplicar_conciliacion_base',
-    ),
-    path(
-        'bases/exportar/',
-        views.seleccionar_base_exportar,
-        name='seleccionar_base_exportar'
-    ),
-    path(
-        'bases/<int:base_id>/exportar-excel/',
-        views.exportar_base_excel,
-        name='exportar_base_excel'
+        name='exportar_conteo_csv'
     ),
 
     # ==========================================
-    # GESTIÓN PERSONALIZADA DE USUARIOS
-    # ==========================================
-    path('usuarios/', views.lista_usuarios, name='lista_usuarios'),
-    path('usuarios/crear/', views.crear_usuario, name='crear_usuario'),
-
-    # RUTA AÑADIDA: Cambiar rol de usuario
-    path(
-        'usuarios/<int:user_id>/rol/',
-        views.cambiar_rol_usuario,
-        name='cambiar_rol_usuario'
-    ),
-
-    path('usuarios/<int:user_id>/password/', views.cambiar_password_usuario, name='cambiar_password_usuario'),
-    path('usuarios/<int:user_id>/toggle/', views.toggle_usuario, name='toggle_usuario'),
-
-    # ==========================================
-    # GESTIÓN DE UBICACIONES
-    # ==========================================
-    path(
-        'ubicaciones/',
-        views.lista_ubicaciones,
-        name='lista_ubicaciones'
-    ),
-    path(
-        'ubicaciones/crear/',
-        views.crear_ubicacion,
-        name='crear_ubicacion'
-    ),
-    path(
-        'ubicaciones/<int:ubicacion_id>/editar/',
-        views.editar_ubicacion,
-        name='editar_ubicacion'
-    ),
-    path(
-        'ubicaciones/<int:ubicacion_id>/toggle/',
-        views.toggle_ubicacion,
-        name='toggle_ubicacion'
-    ),
-
-    # ==========================================
-    # GESTIÓN DE BASES DE INVENTARIO
+    # BASES PRINCIPALES Y SUBBASES
     # ==========================================
     path(
         'bases/',
         views.bases_productos,
         name='bases_productos'
+    ),
+    path(
+        'bases/seleccionar/',
+        views.seleccionar_base,
+        name='seleccionar_base'
     ),
     path(
         'bases/crear/',
@@ -170,5 +84,167 @@ urlpatterns = [
         'bases/cerrar/<int:base_id>/',
         views.cerrar_base_inventario,
         name='cerrar_base_inventario'
+    ),
+    path(
+        'bases/subbases/crear/',
+        views.crear_subbase,
+        name='crear_subbase'
+    ),
+    path(
+        'bases/subbases/seleccionar/',
+        views.seleccionar_subbase,
+        name='seleccionar_subbase'
+    ),
+    path(
+        'historial-inventarios/',
+        views.historial_inventarios,
+        name='historial_inventarios'
+    ),
+
+    # ==========================================
+    # ESCANEO Y API
+    # ==========================================
+    path(
+        'escaner/<int:sesion_id>/',
+        views.pantalla_escaner,
+        name='pantalla_escaner'
+    ),
+    path(
+        'procesar-escaneo/',
+        views.procesar_escaneo,
+        name='procesar_escaneo'
+    ),
+
+    # ==========================================
+    # REPORTES Y CONCILIACIÓN
+    # ==========================================
+    path(
+        'bases/exportar/seleccionar/',
+        views.seleccionar_base_exportar,
+        name='seleccionar_base_exportar'
+    ),
+    path(
+        'bases/<int:base_id>/exportar-excel/',
+        views.exportar_base_excel,
+        name='exportar_base_excel'
+    ),
+    path(
+        'historial-inventarios/<int:base_id>/exportar-excel/',
+        views.exportar_base_excel_historial,
+        name='exportar_base_excel_historial'
+    ),
+    path(
+        'subbases/<int:subbase_id>/conciliacion/',
+        views.conciliacion_base,
+        name='conciliacion_base'
+    ),
+    path(
+        'subbases/<int:subbase_id>/aplicar-conciliacion/',
+        views.aplicar_conciliacion_base,
+        name='aplicar_conciliacion_base'
+    ),
+
+    # ==========================================
+    # GESTIÓN Y RESOLUCIÓN DE NOVEDADES
+    # ==========================================
+    path('novedades/', views.lista_novedades, name='lista_novedades'),
+    path(
+        'novedades/<int:novedad_id>/asociar/',
+        views.asociar_novedad,
+        name='asociar_novedad'
+    ),
+    path(
+        'novedades/<int:novedad_id>/crear/',
+        views.crear_desde_novedad,
+        name='crear_desde_novedad'
+    ),
+    path(
+        'novedades/<int:novedad_id>/rechazar/',
+        views.rechazar_novedad,
+        name='rechazar_novedad'
+    ),
+
+    # ==========================================
+    # GESTIÓN DE USUARIOS Y AUDITORÍA
+    # ==========================================
+    path('usuarios/', views.lista_usuarios, name='lista_usuarios'),
+    path('usuarios/crear/', views.crear_usuario, name='crear_usuario'),
+    path(
+        'usuarios/<int:user_id>/password/',
+        views.cambiar_password_usuario,
+        name='cambiar_password_usuario'
+    ),
+    path(
+        'usuarios/<int:user_id>/rol/',
+        views.cambiar_rol_usuario,
+        name='cambiar_rol_usuario'
+    ),
+    path(
+        'usuarios/<int:user_id>/toggle/',
+        views.toggle_usuario,
+        name='toggle_usuario'
+    ),
+    path(
+        'auditoria/',
+        views.historial_auditoria,
+        name='historial_auditoria'
+    ),
+
+    # ==========================================
+    # ADMINISTRACIÓN DE BODEGAS
+    # ==========================================
+    path(
+        'bodegas/',
+        views.lista_bodegas,
+        name='lista_bodegas'
+    ),
+    path(
+        'bodegas/crear/',
+        views.crear_bodega,
+        name='crear_bodega'
+    ),
+    path(
+        'bodegas/<int:bodega_id>/editar/',
+        views.editar_bodega,
+        name='editar_bodega'
+    ),
+    path(
+        'bodegas/<int:bodega_id>/estado/',
+        views.cambiar_estado_bodega,
+        name='cambiar_estado_bodega'
+    ),
+
+    # ==========================================
+    # BASE GENERAL DE PRODUCTOS (ADMINISTRADOR)
+    # ==========================================
+    path(
+        'base-general/',
+        views.lista_base_general,
+        name='lista_base_general'
+    ),
+    path(
+        'base-general/exportar/',
+        views.exportar_base_general,
+        name='exportar_base_general'
+    ),
+    path(
+        'base-general/importar/',
+        views.importar_base_general,
+        name='importar_base_general'
+    ),
+    path(
+        'base-general/crear/',
+        views.crear_producto_maestro,
+        name='crear_producto_maestro'
+    ),
+    path(
+        'base-general/<int:producto_id>/editar/',
+        views.editar_producto_maestro,
+        name='editar_producto_maestro'
+    ),
+    path(
+        'base-general/<int:producto_id>/estado/',
+        views.cambiar_estado_producto_maestro,
+        name='cambiar_estado_producto_maestro'
     ),
 ]

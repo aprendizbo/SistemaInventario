@@ -24,47 +24,76 @@ class Novedad(models.Model):
     sesion = models.ForeignKey(
         SesionInventario,
         on_delete=models.PROTECT,
-        related_name='novedades'
+        related_name='novedades',
+    )
+
+    producto_catalogo = models.ForeignKey(
+        'inventario.Producto',
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name='novedades_detectadas',
+        verbose_name='Producto encontrado en Cat?logo General',
     )
 
     codigo_barras_detectado = models.CharField(
         max_length=100,
         blank=True,
-        null=True
+        null=True,
     )
 
     descripcion_manual = models.CharField(
         max_length=255,
         blank=True,
         null=True,
-        default="No especificado"
+        default='No especificado',
     )
 
     cantidad = models.PositiveIntegerField(
-        default=1
+        default=1,
     )
 
     motivo = models.CharField(
         max_length=20,
         choices=MOTIVOS,
-        default='NO_EXISTE'
+        default='NO_EXISTE',
+        db_index=True,
     )
 
     estado = models.CharField(
         max_length=12,
         choices=ESTADOS,
         default='PENDIENTE',
-        db_index=True
+        db_index=True,
     )
 
     fecha = models.DateTimeField(
-        auto_now_add=True
+        auto_now_add=True,
+        db_index=True,
     )
 
     usuario = models.ForeignKey(
         settings.AUTH_USER_MODEL,
-        on_delete=models.PROTECT
+        on_delete=models.PROTECT,
+        related_name='novedades_inventario_creadas',
     )
+
+    class Meta:
+        ordering = ['-fecha', '-id']
+
+        indexes = [
+            models.Index(
+                fields=['sesion', 'estado'],
+                name='novedad_ses_estado_idx',
+            ),
+            models.Index(
+                fields=['sesion', 'fecha'],
+                name='novedad_ses_fecha_idx',
+            ),
+        ]
+
+        verbose_name = 'Novedad de inventario'
+        verbose_name_plural = 'Novedades de inventario'
 
     def __str__(self):
         return (

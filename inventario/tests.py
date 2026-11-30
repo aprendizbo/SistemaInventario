@@ -1,4 +1,3 @@
-
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
@@ -7,11 +6,9 @@ from django.test import TestCase
 
 from inventario.models import (
     Producto,
-    Ubicacion,
     BaseInventario,
+    SubBaseInventario,
     BaseProducto,
-    BaseProductoUbicacion,
-    StockUbicacion,
 )
 
 
@@ -52,8 +49,11 @@ class ProductoTests(TestCase):
 
         self.assertEqual(anterior.estado, 'ARCHIVADO')
         self.assertEqual(nuevo.estado, 'ACTIVO')
+
         self.assertEqual(
-            Producto.objects.filter(codigo_barras='770123').count(),
+            Producto.objects.filter(
+                codigo_barras='770123'
+            ).count(),
             2,
         )
 
@@ -70,20 +70,6 @@ class ProductoTests(TestCase):
         )
 
 
-class UbicacionTests(TestCase):
-
-    def test_crear_ubicacion(self):
-        ubicacion = Ubicacion.objects.create(
-            codigo_barras='UBI001',
-            rack='RACK 1',
-            espacio='ESPACIO 1',
-            nivel='NIVEL 1',
-        )
-
-        self.assertTrue(ubicacion.activa)
-        self.assertEqual(ubicacion.codigo_barras, 'UBI001')
-
-
 class BaseInventarioTests(TestCase):
 
     def setUp(self):
@@ -97,17 +83,16 @@ class BaseInventarioTests(TestCase):
             creado_por=self.usuario,
         )
 
+        self.subbase = SubBaseInventario.objects.create(
+            base_principal=self.base,
+            nombre='Subbase de prueba',
+            creado_por=self.usuario,
+        )
+
         self.producto = Producto.objects.create(
             codigo_barras='770456',
             descripcion='Producto de prueba',
             stock_teorico=20,
-        )
-
-        self.ubicacion = Ubicacion.objects.create(
-            codigo_barras='UBI002',
-            rack='RACK 2',
-            espacio='ESPACIO 2',
-            nivel='NIVEL 2',
         )
 
     def test_crear_base_activa(self):
@@ -116,19 +101,20 @@ class BaseInventarioTests(TestCase):
 
     def test_crear_fotografia_historica_producto(self):
         fotografia = BaseProducto.objects.create(
-            base=self.base,
+            subbase=self.subbase,
             producto=self.producto,
             codigo_barras=self.producto.codigo_barras,
             descripcion=self.producto.descripcion,
             stock_teorico=self.producto.stock_teorico,
         )
 
+        self.assertEqual(fotografia.subbase, self.subbase)
         self.assertEqual(fotografia.codigo_barras, '770456')
         self.assertEqual(fotografia.stock_teorico, 20)
 
-    def test_no_permite_producto_duplicado_en_una_base(self):
+    def test_no_permite_producto_duplicado_en_una_subbase(self):
         datos = {
-            'base': self.base,
+            'subbase': self.subbase,
             'producto': self.producto,
             'codigo_barras': '770456',
             'descripcion': 'Producto de prueba',
@@ -141,34 +127,52 @@ class BaseInventarioTests(TestCase):
             with transaction.atomic():
                 BaseProducto.objects.create(**datos)
 
-    def test_crear_fotografia_de_producto_por_ubicacion(self):
-        fotografia = BaseProductoUbicacion.objects.create(
-            base=self.base,
+    def test_permite_mismo_codigo_en_subbases_diferentes(self):
+        segunda_subbase = SubBaseInventario.objects.create(
+            base_principal=self.base,
+            nombre='Segunda subbase',
+            creado_por=self.usuario,
+        )
+        BaseProducto.objects.create(
+            subbase=self.subbase,
             producto=self.producto,
-            ubicacion=self.ubicacion,
-            cantidad=15,
+            codigo_barras='770456',
+            descripcion='Producto de prueba',
+            stock_teorico=20,
+        )
+        BaseProducto.objects.create(
+            subbase=segunda_subbase,
+            producto=self.producto,
+            codigo_barras='770456',
+            descripcion='Producto de prueba',
+            stock_teorico=20,
+        )
+        self.assertEqual(
+            BaseProducto.objects.filter(
+                codigo_barras='770456'
+            ).count(),
+            2,
         )
 
-        self.assertEqual(fotografia.cantidad, 15)
-
-    def test_crear_stock_por_ubicacion(self):
-        stock = StockUbicacion.objects.create(
-            producto=self.producto,
-            ubicacion=self.ubicacion,
-            cantidad=15,
+    def test_no_permite_mismo_codigo_en_una_subbase_con_productos_distintos(self):
+        segundo_producto = Producto.objects.create(
+            codigo_barras='770999',
+            descripcion='Segundo producto',
+            stock_teorico=5,
         )
-
-        self.assertEqual(stock.cantidad, 15)
-
-    def test_no_permite_stock_duplicado_por_producto_y_ubicacion(self):
-        datos = {
-            'producto': self.producto,
-            'ubicacion': self.ubicacion,
-            'cantidad': 15,
-        }
-
-        StockUbicacion.objects.create(**datos)
-
+        BaseProducto.objects.create(
+            subbase=self.subbase,
+            producto=self.producto,
+            codigo_barras='770456',
+            descripcion='Producto de prueba',
+            stock_teorico=20,
+        )
         with self.assertRaises(IntegrityError):
             with transaction.atomic():
-                StockUbicacion.objects.create(**datos)
+                BaseProducto.objects.create(
+                    subbase=self.subbase,
+                    producto=segundo_producto,
+                    codigo_barras='770456',
+                    descripcion='Segundo producto',
+                    stock_teorico=5,
+                )

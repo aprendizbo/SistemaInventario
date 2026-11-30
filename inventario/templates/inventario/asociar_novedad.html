@@ -1,4 +1,4 @@
-{% extends 'inventario/base.html' %}
+﻿{% extends 'inventario/base.html' %}
 
 {% block title %}Enlazar Novedad | Boccherini{% endblock %}
 
@@ -12,7 +12,7 @@
                 <div>
                     <h3 class="text-white font-bold text-lg">Enlazar Código de Barras</h3>
                     <p class="text-[11px] text-slate-400 mt-0.5">
-                        Asociar un producto existente a la base actual.
+                        Asociar exclusivamente el producto identificado en el Catálogo General.
                     </p>
                 </div>
             </div>
@@ -57,50 +57,115 @@
                 </div>
             </div>
 
-            <form method="POST" class="space-y-6 m-0">
-                {% csrf_token %}
+            {% if producto and producto.estado == 'ACTIVO' and producto.codigo_barras_activo == novedad.codigo_barras_detectado %}
 
-                <div>
-                    <label class="block text-slate-700 font-bold text-xs uppercase tracking-wider mb-2">
-                        Seleccione el producto destino
-                    </label>
-
-                    <div class="relative">
-                        <select name="producto_id" required
-                                class="w-full bg-white border border-slate-300 rounded-xl p-3.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#2563EB] text-slate-700 shadow-sm appearance-none pr-10">
-                            <option value="">-- Seleccione un artículo --</option>
-                            {% for producto in productos %}
-                            <option value="{{ producto.id }}">
-                                {{ producto.descripcion }} (Código maestro: {{ producto.codigo_barras }})
-                            </option>
-                            {% endfor %}
-                        </select>
-                        <i data-lucide="chevron-down" class="absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none"></i>
-                    </div>
-
-                    <div class="mt-4 flex items-start gap-2 bg-blue-50/50 p-3.5 rounded-lg border border-blue-100">
-                        <i data-lucide="shield-check" class="w-4 h-4 text-blue-600 shrink-0 mt-0.5"></i>
-                        <p class="text-[11px] text-slate-600 leading-relaxed">
-                            <strong>Importante:</strong> el código original del producto maestro no cambiará.
-                            El código detectado se registrará en la asociación de esta base y la cantidad
-                            se incorporará al conteo de la sesión.
+                <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-4 space-y-2">
+                    <div class="flex items-center gap-2 text-emerald-800">
+                        <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+                        <p class="text-xs font-black uppercase tracking-wider">
+                            Producto identificado en Catálogo General
                         </p>
                     </div>
+
+                    <p class="text-sm font-bold text-slate-800">
+                        {{ producto.descripcion }}
+                    </p>
+
+                    <p class="text-xs text-slate-600">
+                        Referencia: {{ producto.numero_articulo }}
+                    </p>
+
+                    <p class="text-xs text-slate-600">
+                        Código de barras: {{ producto.codigo_barras }}
+                    </p>
+
+                    <p class="text-xs text-emerald-800 font-semibold mt-3">
+                        Se creará la asociación únicamente en esta subbase.
+                        El producto maestro no será modificado.
+                    </p>
                 </div>
 
-                <div class="flex items-center justify-end gap-3 border-t border-slate-100 pt-5">
+                <form method="POST" class="space-y-5 m-0">
+                    {% csrf_token %}
+
+                    <div class="rounded-xl border border-blue-100 bg-blue-50/50 p-4 space-y-2">
+                        <p class="text-xs font-bold text-slate-700">
+                            Sesión de incorporación
+                        </p>
+
+                        <p class="text-sm font-semibold text-slate-800">
+                            {{ novedad.sesion.nombre }}
+                        </p>
+
+                        <p class="text-[11px] text-slate-600 leading-relaxed">
+                            El producto quedará incorporado desde esta sesión,
+                            que es donde se detectó originalmente la novedad.
+                            No se trasladará a una sesión posterior.
+                        </p>
+                    </div>
+
+                    <div class="flex items-start gap-2 bg-blue-50/50 p-3.5 rounded-lg border border-blue-100">
+                        <i data-lucide="shield-check"
+                           class="w-4 h-4 text-blue-600 shrink-0 mt-0.5"></i>
+
+                        <p class="text-[11px] text-slate-600 leading-relaxed">
+                            <strong>Importante:</strong>
+                            las {{ novedad.cantidad }} unidades detectadas serán
+                            el stock inicial de este producto en la subbase.
+                            Esta cantidad se registra como NOVEDAD, no como conteo físico.
+                            Los conteos posteriores calcularán sus diferencias
+                            frente a este stock inicial.
+                            El Catálogo General no será modificado.
+                        </p>
+                    </div>
+
+                    <div class="flex items-center justify-end gap-3 border-t border-slate-100 pt-5">
+                        <a href="{% url 'inventario:lista_novedades' %}"
+                           class="px-4 py-2.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold rounded-xl text-sm shadow-sm">
+                            Cancelar
+                        </a>
+
+                        <button type="submit"
+                                class="px-5 py-2.5 bg-[#2563EB] hover:bg-blue-700 text-white font-bold rounded-xl text-sm shadow-sm flex items-center gap-2">
+                            Confirmar y enlazar
+                            <i data-lucide="link-2" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </form>
+
+            {% else %}
+
+                <div class="rounded-xl border-2 border-rose-300 bg-rose-50 p-5 space-y-3">
+                    <div class="flex items-center gap-2 text-rose-800">
+                        <i data-lucide="alert-octagon" class="w-7 h-7"></i>
+                        <h4 class="font-black text-sm uppercase">
+                            ¡alerta!
+                        </h4>
+                    </div>
+
+                    <p class="font-black text-sm text-rose-800">
+                        PRODUCTO NO ENCONTRADO EN EL CATÁLOGO GENERAL
+                    </p>
+
+                    <p class="text-xs text-rose-700 leading-relaxed">
+                        Este código no tiene un producto activo coincidente en el Catálogo General.
+                        Está prohibido asociarlo, crear un producto nuevo o incorporarlo al inventario.
+                    </p>
+
+                    <p class="text-xs font-bold text-rose-800">
+                        La novedad debe permanecer pendiente de revisión.
+                    </p>
+                </div>
+
+                <div class="flex justify-end border-t border-slate-100 pt-5">
                     <a href="{% url 'inventario:lista_novedades' %}"
-                       class="px-4 py-2.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold rounded-xl text-sm shadow-sm">
-                        Cancelar
+                       class="px-5 py-2.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold rounded-xl text-sm shadow-sm">
+                        Volver a novedades
                     </a>
-
-                    <button type="submit"
-                            class="px-5 py-2.5 bg-[#2563EB] hover:bg-blue-700 text-white font-bold rounded-xl text-sm shadow-sm flex items-center gap-2">
-                        Confirmar y enlazar
-                        <i data-lucide="link-2" class="w-4 h-4"></i>
-                    </button>
                 </div>
-            </form>
+
+            {% endif %}
+
         </div>
     </div>
 </div>

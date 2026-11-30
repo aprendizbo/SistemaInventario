@@ -1,21 +1,47 @@
+
 {% extends 'inventario/base.html' %}
 
-{% block title %}Editar Producto | Boccherini{% endblock %}
+{% block title %}Editar Artículo de Sub-base | Boccherini{% endblock %}
 
 {% block content %}
-
 <div class="max-w-2xl mx-auto py-4">
 
     <!-- ENCABEZADO -->
-    <div class="mb-5">
-        <h2 class="text-2xl font-bold text-slate-900 flex items-center gap-2">
-            <i data-lucide="edit" class="w-6 h-6 text-[#0055A5]"></i>
-            Editar Producto
-        </h2>
-        <p class="text-sm text-slate-500 mt-1">
-            Actualice la información del producto seleccionado.
+    <div class="mb-5 flex items-center justify-between gap-3">
+        <div>
+            <h2 class="text-2xl font-bold text-slate-900 flex items-center gap-2">
+                <i data-lucide="edit" class="w-6 h-6 text-[#0055A5]"></i>
+                Editar Artículo
+            </h2>
+            <p class="text-sm text-slate-500 mt-1">
+                Actualice la información del artículo en esta sub-base.
+            </p>
+        </div>
+
+        <a href="{% url 'inventario:lista_productos' %}"
+           class="text-xs font-bold text-slate-500 hover:text-[#0055A5] flex items-center gap-1.5 transition-colors bg-white px-3 py-1.5 rounded-lg border border-slate-200 shadow-sm whitespace-nowrap">
+            <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+            Volver
+        </a>
+    </div>
+
+    <!-- SUB-BASE -->
+    {% if subbase_activa %}
+    <div class="bg-blue-50 border border-blue-200 rounded-xl p-4 mb-5">
+        <p class="text-[10px] font-bold uppercase tracking-wider text-blue-600 mb-1 flex items-center gap-1.5">
+            <i data-lucide="layers" class="w-3.5 h-3.5"></i>
+            Sub-base seleccionada
+        </p>
+
+        <h3 class="text-base font-black text-slate-800">
+            {{ subbase_activa.nombre }}
+        </h3>
+
+        <p class="text-xs text-slate-500 mt-1">
+            Base principal: {{ subbase_activa.base_principal.nombre }}
         </p>
     </div>
+    {% endif %}
 
     <!-- CONTENEDOR PRINCIPAL -->
     <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
@@ -23,44 +49,164 @@
         <div class="bg-[#0A192F] px-6 py-4 border-b border-slate-700">
             <h3 class="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
                 <i data-lucide="package" class="w-4 h-4 text-slate-300"></i>
-                Información del Producto
+                Información del Artículo
             </h3>
-            <p class="text-[11px] text-slate-400 mt-0.5 flex items-center gap-1">
-                Código actual: <span class="font-mono text-slate-300 font-bold">{{ producto.codigo_barras }}</span>
+
+            <p class="text-[11px] text-slate-400 mt-1">
+                Código de barras:
+                <span class="font-mono text-slate-300 font-bold">
+                    {{ producto.codigo_barras }}
+                </span>
             </p>
         </div>
 
         <form method="POST" class="p-6 space-y-5 m-0">
-
             {% csrf_token %}
 
-            <!-- ERRORES GENERALES DEL FORMULARIO -->
-            {% if form.non_field_errors %}
-                <div class="p-4 bg-rose-50 border border-rose-200 rounded-xl text-sm text-rose-800 shadow-sm mb-6 flex items-start gap-2">
-                    <i data-lucide="alert-triangle" class="w-5 h-5 text-rose-600 shrink-0 mt-0.5"></i>
-                    <div>{{ form.non_field_errors }}</div>
-                </div>
+            <!-- AVISO SOBRE EL CATÁLOGO MAESTRO -->
+            <div class="p-3 bg-slate-50 border border-slate-200 rounded-xl">
+                <p class="text-xs text-slate-600 flex items-start gap-2">
+                    <i data-lucide="info" class="w-4 h-4 text-blue-600 mt-0.5 shrink-0"></i>
+                    <span>
+                        Los cambios realizados aquí se guardarán únicamente en la
+                        asociación de este artículo con la sub-base seleccionada.
+                        El catálogo maestro global no será modificado y las demás
+                        sub-bases conservarán sus propios datos.
+                    </span>
+                </p>
+            </div>
+
+            <!-- ERRORES GENERALES -->
+            {% if form.errors %}
+            <div class="p-4 bg-rose-50 border border-rose-200 rounded-xl text-sm text-rose-800 shadow-sm">
+                <p class="font-bold flex items-center gap-1.5 mb-2">
+                    <i data-lucide="alert-circle" class="w-5 h-5 text-rose-600"></i>
+                    Por favor, corrige los siguientes errores:
+                </p>
+
+                <ul class="list-disc pl-8 space-y-1 text-xs">
+                    {% for field in form %}
+                        {% for error in field.errors %}
+                            <li>
+                                <strong>{{ field.label }}:</strong> {{ error }}
+                            </li>
+                        {% endfor %}
+                    {% endfor %}
+
+                    {% for error in form.non_field_errors %}
+                        <li>{{ error }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
             {% endif %}
 
-            <!-- BUCLE DE CAMPOS -->
             <div class="space-y-5">
-                {% for field in form %}
+
+                <!-- CÓDIGO DE BARRAS -->
+                <div>
+                    <label for="{{ form.codigo_barras.id_for_label }}"
+                           class="block mb-2 text-xs font-bold text-slate-700 uppercase tracking-wider">
+                        Código de Barras
+                    </label>
+
+                    {{ form.codigo_barras }}
+
+                    {% if form.codigo_barras.errors %}
+                        {% for error in form.codigo_barras.errors %}
+                            <p class="text-[11px] text-rose-600 font-bold mt-1.5 flex items-center gap-1">
+                                <i data-lucide="alert-triangle" class="w-3 h-3"></i>
+                                {{ error }}
+                            </p>
+                        {% endfor %}
+                    {% else %}
+                        <p class="text-[11px] text-slate-400 mt-1.5">
+                            Código de identificación del artículo en esta sub-base.
+                        </p>
+                    {% endif %}
+                </div>
+
+                <!-- REFERENCIA -->
+                <div>
+                    <label for="{{ form.numero_articulo.id_for_label }}"
+                           class="block mb-2 text-xs font-bold text-slate-700 uppercase tracking-wider">
+                        Referencia
+                    </label>
+
+                    {{ form.numero_articulo }}
+
+                    {% if form.numero_articulo.errors %}
+                        {% for error in form.numero_articulo.errors %}
+                            <p class="text-[11px] text-rose-600 font-bold mt-1.5 flex items-center gap-1">
+                                <i data-lucide="alert-triangle" class="w-3 h-3"></i>
+                                {{ error }}
+                            </p>
+                        {% endfor %}
+                    {% endif %}
+                </div>
+
+                <!-- DESCRIPCIÓN -->
+                <div>
+                    <label for="{{ form.descripcion.id_for_label }}"
+                           class="block mb-2 text-xs font-bold text-slate-700 uppercase tracking-wider">
+                        Descripción
+                    </label>
+
+                    {{ form.descripcion }}
+
+                    {% if form.descripcion.errors %}
+                        {% for error in form.descripcion.errors %}
+                            <p class="text-[11px] text-rose-600 font-bold mt-1.5 flex items-center gap-1">
+                                <i data-lucide="alert-triangle" class="w-3 h-3"></i>
+                                {{ error }}
+                            </p>
+                        {% endfor %}
+                    {% endif %}
+                </div>
+
+                <!-- STOCK Y COSTO -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+
                     <div>
-                        <label for="{{ field.id_for_label }}"
-                               class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
-                            {{ field.label }}
+                        <label for="{{ form.stock_teorico.id_for_label }}"
+                               class="block mb-2 text-xs font-bold text-slate-700 uppercase tracking-wider">
+                            Stock
                         </label>
 
-                        <!-- El input real renderizado por Django se ubica aquí -->
-                        {{ field }}
+                        {{ form.stock_teorico }}
 
-                        {% if field.errors %}
-                            <div class="text-[11px] text-rose-600 font-bold mt-1.5 flex items-center gap-1">
-                                <i data-lucide="alert-triangle" class="w-3 h-3"></i> {{ field.errors }}
-                            </div>
+                        {% if form.stock_teorico.errors %}
+                            {% for error in form.stock_teorico.errors %}
+                                <p class="text-[11px] text-rose-600 font-bold mt-1.5 flex items-center gap-1">
+                                    <i data-lucide="alert-triangle" class="w-3 h-3"></i>
+                                    {{ error }}
+                                </p>
+                            {% endfor %}
+                        {% else %}
+                            <p class="text-[11px] text-slate-400 mt-1.5">
+                                Cantidad esperada en esta sub-base.
+                            </p>
                         {% endif %}
                     </div>
-                {% endfor %}
+
+                    <div>
+                        <label for="{{ form.precio_articulo.id_for_label }}"
+                               class="block mb-2 text-xs font-bold text-slate-700 uppercase tracking-wider">
+                            Costo
+                        </label>
+
+                        {{ form.precio_articulo }}
+
+                        {% if form.precio_articulo.errors %}
+                            {% for error in form.precio_articulo.errors %}
+                                <p class="text-[11px] text-rose-600 font-bold mt-1.5 flex items-center gap-1">
+                                    <i data-lucide="alert-triangle" class="w-3 h-3"></i>
+                                    {{ error }}
+                                </p>
+                            {% endfor %}
+                        {% endif %}
+                    </div>
+
+                </div>
             </div>
 
             <!-- ACCIONES -->
@@ -68,36 +214,44 @@
 
                 <a href="{% url 'inventario:lista_productos' %}"
                    class="px-4 py-2.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold rounded-xl text-sm transition-colors shadow-sm flex items-center gap-2">
-                    <i data-lucide="arrow-left" class="w-4 h-4"></i> Cancelar
+                    <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                    Cancelar
                 </a>
 
                 <button type="submit"
                         class="px-5 py-2.5 bg-[#2563EB] hover:bg-blue-700 text-white font-bold rounded-xl text-sm transition-colors shadow-sm flex items-center justify-center gap-2 border-0 cursor-pointer">
-                    <i data-lucide="save" class="w-4 h-4"></i> Guardar cambios
+                    Guardar Cambios
+                    <i data-lucide="save" class="w-4 h-4"></i>
                 </button>
 
             </div>
-
         </form>
-
     </div>
-
 </div>
 
-<!-- SCRIPT PARA APLICAR DISEÑO A LOS INPUTS DE DJANGO AUTOMÁTICAMENTE -->
 <script>
     document.addEventListener("DOMContentLoaded", function() {
-        // Selecciona todos los inputs generados por el tag {{ field }} de Django
-        const formElements = document.querySelectorAll('input[type="text"], input[type="number"], select, textarea');
-        
+        const formElements = document.querySelectorAll(
+            'input[type="text"], input[type="number"], input[type="decimal"], select, textarea'
+        );
+
         formElements.forEach(el => {
             el.classList.add(
-                'w-full', 'bg-white', 'border', 'border-slate-300', 
-                'rounded-xl', 'p-3.5', 'text-sm', 'text-slate-800',
-                'focus:outline-none', 'focus:ring-2', 'focus:ring-[#2563EB]', 'focus:border-[#2563EB]', 'transition-all', 'shadow-sm'
+                'w-full',
+                'bg-white',
+                'border',
+                'border-slate-300',
+                'rounded-xl',
+                'p-3',
+                'text-sm',
+                'text-slate-800',
+                'focus:outline-none',
+                'focus:ring-2',
+                'focus:ring-[#2563EB]',
+                'focus:border-[#2563EB]',
+                'transition-all'
             );
         });
     });
 </script>
-
 {% endblock %}

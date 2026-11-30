@@ -6,7 +6,7 @@
 
 <div class="max-w-[1500px] w-full mx-auto space-y-6 pb-12">
 
-    <!-- ================= HEADER ================= -->
+    <!-- HEADER -->
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
         <div>
             <h1 class="text-2xl font-bold text-slate-900 flex items-center gap-2">
@@ -14,16 +14,22 @@
                 Conciliación de Inventario
             </h1>
             <div class="text-sm text-slate-500 mt-1">
-                Base: <span class="font-bold text-slate-800">{{ base }}</span>
+                Base principal:
+                <span class="font-bold text-slate-800">{{ base.nombre }}</span>
+                <span class="mx-2">/</span>
+                Subbase:
+                <span class="font-bold text-blue-700">{{ subbase.nombre }}</span>
             </div>
         </div>
 
-        <a href="{% url 'inventario:panel_sesiones' %}" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-4 py-2.5 rounded-lg flex items-center gap-2 transition font-bold text-xs shadow-sm border border-slate-200">
-            <i data-lucide="arrow-left" class="w-4 h-4"></i> Volver a sesiones
+        <a href="{% url 'inventario:panel_sesiones' %}"
+           class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-4 py-2.5 rounded-lg flex items-center gap-2 transition font-bold text-xs shadow-sm border border-slate-200">
+            <i data-lucide="arrow-left" class="w-4 h-4"></i>
+            Volver a sesiones
         </a>
     </div>
 
-    <!-- ================= RESUMEN ================= -->
+    <!-- RESUMEN -->
     <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
 
         <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-sm relative overflow-hidden flex flex-col justify-center">
@@ -39,52 +45,65 @@
         </div>
 
         <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-sm relative overflow-hidden flex flex-col justify-center">
-            <div class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Tipo de proceso</div>
-            <div class="text-xl font-black text-[#2563EB]">Conciliación</div>
+            <div class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Criterio de conciliación</div>
+            <div class="text-lg font-black text-blue-700">Última sesión aplicable</div>
+            <p class="text-xs text-slate-500 mt-1">El resultado final corresponde al último conteo físico aplicable o, si no existen conteos posteriores, al stock inicial de la novedad.</p>
             <i data-lucide="git-merge" class="absolute -right-4 -bottom-4 w-20 h-20 text-blue-50"></i>
         </div>
 
     </div>
 
-    <!-- ================= SESIONES ================= -->
+    <!-- SESIONES -->
     <div class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
 
         <div class="bg-[#0A192F] px-6 py-4 border-b border-slate-700">
             <h3 class="text-base font-bold text-white flex items-center gap-2">
-                <i data-lucide="clock" class="w-4 h-4 text-slate-300"></i> Sesiones utilizadas
+                <i data-lucide="clock" class="w-4 h-4 text-slate-300"></i>
+                Sesiones utilizadas
             </h3>
-            <p class="text-[11px] text-slate-400 mt-0.5">Cada sesión representa un conteo independiente realizado sobre esta base.</p>
+            <p class="text-[11px] text-slate-400 mt-0.5">
+                Se consideran todas las sesiones de esta subbase, ordenadas cronológicamente.
+            </p>
         </div>
 
         <div class="p-6 bg-slate-50/50">
             {% if sesiones %}
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                     {% for sesion in sesiones %}
-                    <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm hover:border-[#2563EB]/40 transition-colors">
+                    <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
 
                         <div class="flex justify-between items-start mb-3 gap-3">
-                            <div class="w-8 h-8 rounded-full bg-blue-50 text-[#2563EB] font-black text-sm flex items-center justify-center shrink-0">
+                            <div class="w-8 h-8 rounded-full bg-blue-50 text-blue-700 font-black text-sm flex items-center justify-center shrink-0">
                                 {{ forloop.counter }}
                             </div>
+
                             <div class="flex-1 font-bold text-slate-800 text-sm leading-tight">
                                 {{ sesion.nombre }}
                             </div>
-                            <span class="bg-blue-100 text-blue-800 text-[9px] font-bold px-2 py-1 rounded-full uppercase tracking-wider shrink-0 whitespace-nowrap">
-                                {{ sesion.get_estado_display|default:sesion.estado }}
-                            </span>
+
+                            {% if sesion.estado == "CERRADA" %}
+                                <span class="bg-green-100 text-green-800 text-[9px] font-bold px-2 py-1 rounded-full uppercase tracking-wider shrink-0">
+                                    Cerrada
+                                </span>
+                            {% else %}
+                                <span class="bg-amber-100 text-amber-800 text-[9px] font-bold px-2 py-1 rounded-full uppercase tracking-wider shrink-0">
+                                    Abierta
+                                </span>
+                            {% endif %}
                         </div>
 
                         <div class="grid grid-cols-2 gap-3 border-t border-slate-100 pt-3">
                             <div>
                                 <span class="block text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Usuario</span>
                                 <strong class="text-xs text-slate-700 truncate block">
-                                    {% if sesion.usuario %}
-                                        {{ sesion.usuario }}
+                                    {% if sesion.creado_por %}
+                                        {{ sesion.creado_por.username }}
                                     {% else %}
                                         —
                                     {% endif %}
                                 </strong>
                             </div>
+
                             <div>
                                 <span class="block text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Inicio</span>
                                 <strong class="text-xs text-slate-700 whitespace-nowrap">
@@ -102,27 +121,30 @@
                         <i data-lucide="inbox" class="w-6 h-6"></i>
                     </div>
                     <strong class="block text-slate-800 text-sm mb-1">No hay sesiones</strong>
-                    <span class="text-xs text-slate-500">No existen sesiones asociadas a esta base.</span>
+                    <span class="text-xs text-slate-500">Esta subbase todavía no tiene sesiones de conteo.</span>
                 </div>
             {% endif %}
         </div>
     </div>
 
-
-    <!-- ================= RESULTADOS ================= -->
+    <!-- RESULTADOS -->
     <div class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
 
         <div class="bg-[#0A192F] px-6 py-4 border-b border-slate-700">
             <h3 class="text-base font-bold text-white flex items-center gap-2">
-                <i data-lucide="bar-chart-2" class="w-4 h-4 text-slate-300"></i> Resultados de conciliación
+                <i data-lucide="bar-chart-2" class="w-4 h-4 text-slate-300"></i>
+                Resultados de conciliación
             </h3>
-            <p class="text-[11px] text-slate-400 mt-0.5">Comparación entre los conteos realizados y el stock registrado en el sistema.</p>
+            <p class="text-[11px] text-slate-400 mt-0.5">
+                Se conserva cada conteo físico individual. La cantidad final corresponde a la última sesión aplicable y su diferencia se calcula contra el stock inicial de la subbase.
+            </p>
         </div>
 
         <div class="p-0">
             {% if resultados %}
                 <div class="overflow-x-auto">
-                    <table class="w-full text-left text-sm text-slate-700 whitespace-nowrap min-w-[1050px]">
+                    <table class="w-full text-left text-sm text-slate-700 whitespace-nowrap min-w-[1100px]">
+
                         <thead class="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider text-[10px]">
                             <tr>
                                 <th class="px-5 py-4">Código</th>
@@ -131,17 +153,24 @@
 
                                 {% for sesion in sesiones %}
                                     <th class="px-5 py-4 text-center bg-slate-100/50">
-                                        Conteo sesión {{ forloop.counter }}
+                                        Sesión {{ forloop.counter }}
                                     </th>
                                 {% endfor %}
 
-                                <th class="px-5 py-4 text-center bg-blue-50/50">Consensuado</th>
-                                <th class="px-5 py-4 text-center">Diferencia sistema</th>
-                                <th class="px-5 py-4 text-center">Estado</th>
+                                <th class="px-5 py-4 text-center bg-blue-50/70">
+                                    Cantidad final
+                                </th>
+                                <th class="px-5 py-4 text-center">
+                                    Diferencia sistema
+                                </th>
+                                <th class="px-5 py-4 text-center">
+                                    Estado
+                                </th>
                             </tr>
                         </thead>
 
                         <tbody class="divide-y divide-slate-100">
+
                             {% for resultado in resultados %}
                             <tr class="hover:bg-slate-50 transition-colors">
 
@@ -160,80 +189,100 @@
                                     {{ resultado.stock_sistema }}
                                 </td>
 
-                                <!-- CONTEOS -->
-                                {% for sesion in resultado.sesiones %}
+                                <!-- CONTEOS INDIVIDUALES -->
+                                {% for sesion_info in resultado.sesiones %}
                                 <td class="px-5 py-4 text-center bg-slate-50/30">
-                                    {% if sesion.cantidad is not None %}
-                                        <div class="font-black text-lg text-slate-800">{{ sesion.cantidad }}</div>
 
-                                        {% if sesion.diferencia is not None %}
-                                            <div class="mt-1">
-                                                {% if sesion.diferencia == 0 %}
-                                                    <span class="bg-[#def7ec] text-[#046c4e] text-[9px] font-bold px-2 py-0.5 rounded-full inline-flex items-center">
-                                                        ✓ Coincide
-                                                    </span>
-                                                {% elif sesion.diferencia > 0 %}
-                                                    <span class="bg-[#fdf6b2] text-[#92400e] text-[9px] font-bold px-2 py-0.5 rounded-full inline-flex items-center">
-                                                        +{{ sesion.diferencia }}
-                                                    </span>
-                                                {% else %}
-                                                    <span class="bg-[#fde8e8] text-[#c81e1e] text-[9px] font-bold px-2 py-0.5 rounded-full inline-flex items-center">
-                                                        {{ sesion.diferencia }}
-                                                    </span>
-                                                {% endif %}
-                                            </div>
+                                    {% if sesion_info.estado == "NOVEDAD" %}
+                                        <div class="flex flex-col items-center gap-1">
+                                            <span class="inline-flex px-2 py-1 rounded-md text-[10px] font-black bg-amber-100 text-amber-800">
+                                                NOVEDAD
+                                            </span>
+
+                                            {% if sesion_info.cantidad is not None %}
+                                                <span class="font-bold text-slate-800">
+                                                    {{ sesion_info.cantidad }}
+                                                </span>
+                                                <span class="text-[10px] text-slate-500">
+                                                    Stock inicial
+                                                </span>
+                                            {% endif %}
+                                        </div>
+
+                                    {% elif sesion_info.tiene_registro %}
+                                        <div class="font-bold text-slate-800">
+                                            {{ sesion_info.cantidad }}
+                                        </div>
+
+                                        {% if sesion_info.diferencia == 0 %}
+                                            <span class="text-xs text-emerald-600">Coincide</span>
+                                        {% elif sesion_info.diferencia > 0 %}
+                                            <span class="text-xs text-blue-600">
+                                                +{{ sesion_info.diferencia }}
+                                            </span>
+                                        {% elif sesion_info.diferencia < 0 %}
+                                            <span class="text-xs text-rose-600">
+                                                {{ sesion_info.diferencia }}
+                                            </span>
                                         {% endif %}
+
                                     {% else %}
-                                        <span class="text-slate-400 italic text-xs">Sin conteo</span>
+                                        <span class="text-xs text-slate-400">Sin conteo</span>
                                     {% endif %}
+
                                 </td>
                                 {% endfor %}
 
-                                <!-- CONSENSUADO -->
+                                <!-- RESULTADO FINAL: ÚLTIMA SESIÓN -->
                                 <td class="px-5 py-4 text-center bg-blue-50/30">
-                                    {% if resultado.conteo_consensuado is not None %}
+                                    {% if resultado.estado == "COMPLETO" %}
                                         <span class="bg-blue-100 text-blue-800 text-sm font-black px-3 py-1 rounded-lg inline-block">
-                                            {{ resultado.conteo_consensuado }}
+                                            {{ resultado.cantidad_final }}
                                         </span>
+                                        <div class="text-[9px] text-blue-700 mt-1 font-semibold">
+                                            Última sesión aplicable
+                                        </div>
                                     {% else %}
-                                        <span class="text-slate-400 italic text-xs">Pendiente</span>
+                                        <span class="text-slate-400 italic text-xs">
+                                            Pendiente
+                                        </span>
                                     {% endif %}
                                 </td>
 
-                                <!-- DIFERENCIA SISTEMA -->
+                                <!-- DIFERENCIA FINAL -->
                                 <td class="px-5 py-4 text-center">
-                                    {% if resultado.diferencia_sistema is not None %}
+                                    {% if resultado.estado == "COMPLETO" %}
+
                                         {% if resultado.diferencia_sistema == 0 %}
-                                            <span class="bg-[#def7ec] text-[#046c4e] text-[11px] font-bold px-2.5 py-1 rounded-full">
+                                            <span class="bg-green-100 text-green-800 text-[11px] font-bold px-2.5 py-1 rounded-full">
                                                 0
                                             </span>
                                         {% elif resultado.diferencia_sistema > 0 %}
-                                            <span class="bg-[#fdf6b2] text-[#92400e] text-[11px] font-bold px-2.5 py-1 rounded-full">
+                                            <span class="bg-amber-100 text-amber-800 text-[11px] font-bold px-2.5 py-1 rounded-full">
                                                 +{{ resultado.diferencia_sistema }}
                                             </span>
                                         {% else %}
-                                            <span class="bg-[#fde8e8] text-[#c81e1e] text-[11px] font-bold px-2.5 py-1 rounded-full">
+                                            <span class="bg-red-100 text-red-800 text-[11px] font-bold px-2.5 py-1 rounded-full">
                                                 {{ resultado.diferencia_sistema }}
                                             </span>
                                         {% endif %}
+
                                     {% else %}
-                                        <span class="text-slate-400 italic text-xs">Pendiente</span>
+                                        <span class="text-slate-400 italic text-xs">
+                                            Pendiente
+                                        </span>
                                     {% endif %}
                                 </td>
 
-                                <!-- ESTADO -->
+                                <!-- ESTADO DE COMPLETITUD -->
                                 <td class="px-5 py-4 text-center">
-                                    {% if resultado.estado == "OK" %}
-                                        <span class="bg-[#def7ec] text-[#046c4e] text-[10px] font-bold px-2.5 py-1 rounded-full whitespace-nowrap">
-                                            ✓ OK
+                                    {% if resultado.estado == "COMPLETO" %}
+                                        <span class="bg-green-100 text-green-800 text-[10px] font-bold px-2.5 py-1 rounded-full whitespace-nowrap">
+                                            ✓ Completo
                                         </span>
-                                    {% elif resultado.estado == "DIFERENCIA" %}
-                                        <span class="bg-[#fde8e8] text-[#c81e1e] text-[10px] font-bold px-2.5 py-1 rounded-full whitespace-nowrap">
-                                            ⚠ Diferencia
-                                        </span>
-                                    {% elif resultado.estado == "UN_SOLO_CONTEO" %}
-                                        <span class="bg-[#fdf6b2] text-[#92400e] text-[10px] font-bold px-2.5 py-1 rounded-full whitespace-nowrap">
-                                            Un solo conteo
+                                    {% elif resultado.estado == "PENDIENTE" %}
+                                        <span class="bg-amber-100 text-amber-800 text-[10px] font-bold px-2.5 py-1 rounded-full whitespace-nowrap">
+                                            ⚠ Conteo pendiente
                                         </span>
                                     {% else %}
                                         <span class="bg-slate-100 text-slate-600 text-[10px] font-bold px-2.5 py-1 rounded-full whitespace-nowrap">
@@ -244,26 +293,55 @@
 
                             </tr>
                             {% endfor %}
+
                         </tbody>
                     </table>
                 </div>
+
+                <div class="px-6 py-4 bg-slate-50 border-t border-slate-200">
+                    <p class="text-xs text-slate-600">
+                        <strong>Importante:</strong>
+                        un conteo explícito de cero (0) es válido y se considera registrado.
+                        Los productos incorporados mediante novedades mostrarán "NOVEDAD"
+                        en las sesiones anteriores a su incorporación.
+                        En la sesión de origen se mostrará la cantidad detectada como
+                        stock inicial, sin exigir un conteo físico.
+                        Los conteos físicos serán obligatorios únicamente en las sesiones
+                        posteriores. Si falta alguno, aparecerá como "Sin conteo" y
+                        bloqueará la conciliación definitiva.
+                    </p>
+                </div>
+
             {% else %}
                 <div class="py-12 text-center bg-slate-50/50">
                     <div class="w-16 h-16 bg-white rounded-full shadow-sm flex items-center justify-center mx-auto mb-3 text-slate-300 border border-slate-200">
                         <i data-lucide="layout-grid" class="w-8 h-8"></i>
                     </div>
                     <strong class="block text-slate-800 text-base mb-1">No hay resultados</strong>
-                    <span class="text-sm text-slate-500">No existen productos para conciliar en esta base.</span>
+                    <span class="text-sm text-slate-500">
+                        No existen productos asociados a esta subbase.
+                    </span>
                 </div>
             {% endif %}
         </div>
 
-        {% if base.estado == "ACTIVA" and not base.conciliacion_aplicada and resultados %}
-            <div class="mt-6 flex justify-end">
+        <!-- APLICAR CONCILIACIÓN -->
+        {% if puede_aplicar and resultados %}
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-6 border-t border-slate-200 bg-slate-50">
+
+                <div class="text-xs text-slate-600">
+                    La conciliación generará el historial definitivo de esta subbase
+                    utilizando la cantidad de la última sesión aplicable o el stock inicial
+                    de la novedad cuando no existan sesiones posteriores.
+                    Las demás subbases y la base principal permanecerán sin cambios.
+                </div>
+
                 <form method="post"
-                      action="{% url 'inventario:aplicar_conciliacion_base' base.id %}"
-                      onsubmit="return confirm('¿Confirmas aplicar la conciliación de esta base? Esta acción generará el historial de inventario.');">
+                      action="{% url 'inventario:aplicar_conciliacion_base' subbase.id %}"
+                      onsubmit="return confirm('¿Confirmas aplicar la conciliación de la subbase {{ subbase.nombre|escapejs }}? Esta acción cerrará únicamente esta subbase y generará su historial definitivo.');">
+
                     {% csrf_token %}
+
                     <button type="submit"
                             class="inline-flex items-center gap-2 rounded-lg bg-blue-700 px-6 py-3 text-sm font-bold text-white shadow hover:bg-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-500">
                         <i data-lucide="check-circle" class="h-5 w-5"></i>

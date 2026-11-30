@@ -1,0 +1,310 @@
+{% extends 'inventario/base.html' %}
+
+{% block title %}Base General de Productos | Boccherini{% endblock %}
+
+{% block content %}
+<div class="max-w-[1400px] w-full mx-auto space-y-6 pb-12">
+
+    <!-- ENCABEZADO -->
+    <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+            <h2 class="text-2xl font-bold text-slate-900 flex items-center gap-2">
+                <i data-lucide="package-search" class="w-7 h-7 text-emerald-600"></i>
+                Base General de Productos
+            </h2>
+            <p class="text-sm text-slate-500 mt-1">
+                Catálogo maestro de productos y códigos de barras del sistema.
+            </p>
+        </div>
+
+        <!-- INSTRUCCIONES DEL CATÁLOGO GENERAL -->
+        <div class="mt-4 p-4 bg-emerald-50 border border-emerald-200 rounded-xl">
+            <p class="text-sm font-bold text-emerald-900 mb-2">
+                Estructura del Catálogo General
+            </p>
+            <p class="text-xs text-emerald-800 mb-3">
+                Este archivo contiene únicamente el catálogo maestro de productos.
+                No debe incluir existencias ni costos, porque esos datos pertenecen
+                a cada inventario de subbase.
+            </p>
+            <div class="flex flex-wrap gap-2">
+                <span class="px-2.5 py-1 bg-white border border-emerald-200 rounded-md text-xs">Referencia</span>
+                <span class="px-2.5 py-1 bg-white border border-emerald-200 rounded-md text-xs">Descripción</span>
+                <span class="px-2.5 py-1 bg-white border border-emerald-200 rounded-md text-xs">Código de barras</span>
+            </div>
+            <p class="text-[11px] text-emerald-700 mt-3">
+                Formatos permitidos: XLSX, XLS, CSV y ODS.
+            </p>
+        </div>
+
+        <form method="post"
+              action="{% url 'inventario:importar_base_general' %}"
+              enctype="multipart/form-data"
+              class="flex flex-wrap items-center gap-2 bg-emerald-50 border border-emerald-200 rounded-lg p-2">
+
+            {% csrf_token %}
+
+            <input
+                type="file"
+                name="archivo_excel"
+                accept=".xlsx,.xls,.csv,.ods"
+                required
+                class="text-xs text-slate-600 max-w-[190px]">
+
+            <button
+                type="submit"
+                class="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2.5 rounded-lg text-xs">
+
+                <i data-lucide="upload" class="w-4 h-4"></i>
+                Importar catálogo
+            </button>
+
+        </form>
+
+        <div class="flex flex-wrap gap-2">
+            <a href="{% url 'inventario:exportar_base_general' %}"
+               class="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-bold px-4 py-2.5 rounded-lg text-xs shadow-sm">
+                <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+                Exportar Base General
+            </a>
+
+            <a href="{% url 'inventario:crear_producto_maestro' %}"
+               class="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2.5 rounded-lg text-xs shadow-sm">
+                <i data-lucide="plus" class="w-4 h-4"></i>
+                Crear producto maestro
+            </a>
+
+            <a href="{% url 'inventario:lista_productos' %}"
+               class="inline-flex items-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-4 py-2.5 rounded-lg text-xs border border-slate-200">
+                <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                Volver al inventario
+            </a>
+        </div>
+    </div>
+
+    <!-- CONTADORES -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div class="bg-white border border-emerald-200 rounded-xl p-5 shadow-sm">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-bold uppercase tracking-wider text-slate-500">
+                        Productos activos
+                    </p>
+                    <p class="text-3xl font-black text-emerald-700 mt-2">
+                        {{ total_activos }}
+                    </p>
+                </div>
+                <div class="bg-emerald-50 text-emerald-600 p-3 rounded-xl">
+                    <i data-lucide="package-check" class="w-7 h-7"></i>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-sm">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-bold uppercase tracking-wider text-slate-500">
+                        Productos archivados
+                    </p>
+                    <p class="text-3xl font-black text-slate-600 mt-2">
+                        {{ total_archivados }}
+                    </p>
+                </div>
+                <div class="bg-slate-100 text-slate-500 p-3 rounded-xl">
+                    <i data-lucide="archive" class="w-7 h-7"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- FILTROS -->
+    <div class="bg-white border border-slate-200 rounded-xl shadow-sm p-5">
+        <form method="get" class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+
+            <div class="md:col-span-7">
+                <label for="busqueda" class="block text-xs font-bold text-slate-600 mb-2">
+                    Buscar producto
+                </label>
+                <div class="relative">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-3"></i>
+                    <input
+                        type="text"
+                        id="busqueda"
+                        name="q"
+                        value="{{ query }}"
+                        placeholder="Código de barras, referencia o descripción..."
+                        class="w-full border border-slate-300 rounded-lg pl-10 pr-3 py-2.5 text-sm focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none">
+                </div>
+            </div>
+
+            <div class="md:col-span-3">
+                <label for="estado" class="block text-xs font-bold text-slate-600 mb-2">
+                    Estado del producto
+                </label>
+                <select
+                    id="estado"
+                    name="estado"
+                    class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white focus:ring-2 focus:ring-emerald-500 outline-none">
+                    <option value="ACTIVO" {% if estado_seleccionado == 'ACTIVO' %}selected{% endif %}>
+                        Activos
+                    </option>
+                    <option value="ARCHIVADO" {% if estado_seleccionado == 'ARCHIVADO' %}selected{% endif %}>
+                        Archivados
+                    </option>
+                    <option value="TODOS" {% if estado_seleccionado == 'TODOS' %}selected{% endif %}>
+                        Todos
+                    </option>
+                </select>
+            </div>
+
+            <div class="md:col-span-2 flex gap-2">
+                <button type="submit"
+                        class="flex-1 bg-slate-800 hover:bg-slate-900 text-white font-bold rounded-lg px-3 py-2.5 text-xs">
+                    Buscar
+                </button>
+                <a href="{% url 'inventario:lista_base_general' %}"
+                   class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-lg px-3 py-2.5 text-xs flex items-center justify-center">
+                    Limpiar
+                </a>
+            </div>
+        </form>
+    </div>
+
+    <!-- TABLA DE PRODUCTOS -->
+    <div class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+
+        <div class="px-5 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+                <h3 class="font-bold text-slate-800">
+                    Catálogo maestro
+                </h3>
+                <p class="text-xs text-slate-500 mt-1">
+                    {{ page_obj.paginator.count }} producto(s) encontrados.
+                </p>
+            </div>
+
+            <span class="text-xs text-slate-500">
+                Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages|default:1 }}
+            </span>
+        </div>
+
+        {% if page_obj %}
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+                <thead class="bg-slate-50 text-slate-600 text-xs uppercase tracking-wider">
+                    <tr>
+                        <th class="px-5 py-3">Referencia</th>
+                        <th class="px-5 py-3">Descripción</th>
+                        <th class="px-5 py-3">Código de barras</th>
+                        <th class="px-5 py-3 text-center">Estado</th>
+                        <th class="px-5 py-3 text-center">Acciones</th>
+                    </tr>
+                </thead>
+
+                <tbody class="divide-y divide-slate-100">
+                    {% for producto in page_obj %}
+                    <tr class="hover:bg-slate-50 transition-colors">
+                        <td class="px-5 py-4 font-semibold text-slate-800 whitespace-nowrap">
+                            {{ producto.numero_articulo|default:"—" }}
+                        </td>
+
+                        <td class="px-5 py-4 text-slate-700 min-w-[220px]">
+                            {{ producto.descripcion|default:"Sin descripción" }}
+                        </td>
+
+                        <td class="px-5 py-4 font-mono font-semibold text-slate-800 whitespace-nowrap">
+                            {{ producto.codigo_barras }}
+                        </td>
+
+                        <td class="px-5 py-4 text-center">
+                            {% if producto.estado == 'ACTIVO' %}
+                                <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+                                    ACTIVO
+                                </span>
+                            {% else %}
+                                <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-slate-200 text-slate-700 text-[10px] font-bold">
+                                    ARCHIVADO
+                                </span>
+                            {% endif %}
+                        </td>
+
+                        <td class="px-5 py-4">
+                            <div class="flex items-center justify-center gap-2">
+
+                                <a href="{% url 'inventario:editar_producto_maestro' producto.id %}"
+                                   title="Editar producto"
+                                   class="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700">
+                                    <i data-lucide="pencil" class="w-4 h-4"></i>
+                                </a>
+
+                                <form method="post"
+                                      action="{% url 'inventario:cambiar_estado_producto_maestro' producto.id %}"
+                                      onsubmit="return confirm('¿Confirma que desea cambiar el estado de este producto?');">
+                                    {% csrf_token %}
+
+                                    <button type="submit"
+                                            title="{% if producto.estado == 'ACTIVO' %}Archivar producto{% else %}Reactivar producto{% endif %}"
+                                            class="inline-flex items-center justify-center w-9 h-9 rounded-lg {% if producto.estado == 'ACTIVO' %}bg-amber-50 hover:bg-amber-100 text-amber-700{% else %}bg-emerald-50 hover:bg-emerald-100 text-emerald-700{% endif %}">
+                                        {% if producto.estado == 'ACTIVO' %}
+                                            <i data-lucide="archive" class="w-4 h-4"></i>
+                                        {% else %}
+                                            <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                                        {% endif %}
+                                    </button>
+                                </form>
+
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5" class="px-5 py-12 text-center">
+                            <i data-lucide="package-search" class="w-10 h-10 text-slate-300 mx-auto mb-3"></i>
+                            <p class="font-semibold text-slate-600">
+                                No se encontraron productos.
+                            </p>
+                            <p class="text-xs text-slate-400 mt-1">
+                                Modifique los filtros o registre un producto nuevo.
+                            </p>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+
+        <!-- PAGINACIÓN -->
+        {% if page_obj.has_other_pages %}
+        <div class="px-5 py-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
+
+            <p class="text-xs text-slate-500">
+                Mostrando {{ page_obj.start_index }}–{{ page_obj.end_index }}
+                de {{ page_obj.paginator.count }} productos.
+            </p>
+
+            <div class="flex items-center gap-2">
+                {% if page_obj.has_previous %}
+                    <a href="?q={{ query|urlencode }}&estado={{ estado_seleccionado|urlencode }}&page={{ page_obj.previous_page_number }}"
+                       class="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">
+                        Anterior
+                    </a>
+                {% endif %}
+
+                <span class="text-xs font-semibold text-slate-600 px-2">
+                    {{ page_obj.number }} / {{ page_obj.paginator.num_pages }}
+                </span>
+
+                {% if page_obj.has_next %}
+                    <a href="?q={{ query|urlencode }}&estado={{ estado_seleccionado|urlencode }}&page={{ page_obj.next_page_number }}"
+                       class="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">
+                        Siguiente
+                    </a>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+
+    </div>
+</div>
+{% endblock %}

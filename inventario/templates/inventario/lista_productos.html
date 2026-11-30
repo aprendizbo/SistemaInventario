@@ -1,248 +1,319 @@
 {% extends 'inventario/base.html' %}
 
-{% block title %}Maestro de Productos | Boccherini{% endblock %}
+{% block title %}Artículos de Sub-base | Boccherini{% endblock %}
 
 {% block content %}
 <div class="max-w-[1400px] w-full mx-auto space-y-6 pb-12">
 
-    <!-- ================= ENCABEZADO Y ACCIONES PRINCIPALES ================= -->
+    <!-- ================= ENCABEZADO Y ACCIONES ================= -->
     <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-4 bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
         <div>
             <h2 class="text-2xl font-bold text-slate-900 flex items-center gap-2">
-                <i data-lucide="packages" class="w-7 h-7 text-[#0055A5]"></i>
-                Maestro de Productos
+                <i data-lucide="boxes" class="w-7 h-7 text-[#0055A5]"></i>
+                Artículos de la Sub-base
             </h2>
-            <p class="text-sm text-slate-500 mt-1">Lista general de artículos maestros importados y sincronizados.</p>
+            <p class="text-sm text-slate-500 mt-1">
+                Consulta y administra los artículos correspondientes a la sub-base seleccionada.
+            </p>
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
-            <button onclick="abrirModalAdmin()" class="inline-flex items-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-4 py-2.5 rounded-lg transition-colors text-xs border border-slate-200 cursor-pointer shadow-sm">
-                <i data-lucide="settings" class="w-4 h-4"></i> Administración
+
+            <button onclick="abrirModalAdmin()"
+                    class="inline-flex items-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-4 py-2.5 rounded-lg transition-colors text-xs border border-slate-200 cursor-pointer shadow-sm">
+                <i data-lucide="settings" class="w-4 h-4"></i>
+                Administración
             </button>
 
-            <a href="{% url 'inventario:importar_productos' %}" class="inline-flex items-center gap-2 bg-blue-50 hover:bg-blue-100 text-[#2563EB] font-bold px-4 py-2.5 rounded-lg transition-colors text-xs border border-blue-200 cursor-pointer shadow-sm">
-                <i data-lucide="upload-cloud" class="w-4 h-4"></i> Importar Excel
-            </a>
+            {% if subbase_activa %}
+                <a href="{% url 'inventario:exportar_excel' %}"
+                   class="inline-flex items-center gap-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold px-4 py-2.5 rounded-lg transition-colors text-xs border border-emerald-200 shadow-sm">
+                    <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+                    Exportar Excel
+                </a>
 
-            <a href="{% url 'inventario:panel_sesiones' %}" class="inline-flex items-center gap-2 bg-[#2563EB] text-white font-bold px-5 py-2.5 rounded-lg shadow-sm hover:bg-blue-700 transition-colors text-xs cursor-pointer border-0">
-                <i data-lucide="scan-barcode" class="w-4 h-4"></i> Ir a Escanear Códigos <i data-lucide="arrow-right" class="w-3.5 h-3.5 ml-1"></i>
+                {% if base_activa.creado_por_id == request.user.id and subbase_activa.creado_por_id == request.user.id and base_activa.estado == "ACTIVA" and not base_activa.fecha_cierre and subbase_activa.estado == "ACTIVA" and not subbase_activa.fecha_cierre and not subbase_activa.conciliacion_aplicada %}
+
+                    {% if not subbase_activa.excel_importado %}
+                        <a href="{% url 'inventario:importar_productos' %}"
+                           class="inline-flex items-center gap-2 bg-blue-50 hover:bg-blue-100 text-[#2563EB] font-bold px-4 py-2.5 rounded-lg transition-colors text-xs border border-blue-200 shadow-sm">
+                            <i data-lucide="upload-cloud" class="w-4 h-4"></i>
+                            Importar Excel
+                        </a>
+                    {% endif %}
+
+                {% endif %}
+            {% endif %}
+
+            <a href="{% url 'inventario:panel_sesiones' %}"
+               class="inline-flex items-center gap-2 bg-[#2563EB] text-white font-bold px-5 py-2.5 rounded-lg shadow-sm hover:bg-blue-700 transition-colors text-xs">
+                <i data-lucide="scan-barcode" class="w-4 h-4"></i>
+                Ir a Escanear Códigos
+                <i data-lucide="arrow-right" class="w-3.5 h-3.5 ml-1"></i>
             </a>
         </div>
     </div>
 
-    <!-- ================= BASE DE INVENTARIO ACTIVA ================= -->
+    <!-- ================= BASE PRINCIPAL ================= -->
     {% if base_activa %}
-    <div class="bg-white rounded-xl shadow-sm border border-[#A3E6CD] overflow-hidden flex items-stretch">
-        <div class="w-2 bg-emerald-500"></div>
-        <div class="p-5 flex-1 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-[#E6F7F0]/30">
+    <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-slate-50/70">
             <div>
-                <p class="text-[10px] font-bold uppercase tracking-wider text-emerald-600 mb-1 flex items-center gap-1.5">
-                    <i data-lucide="database" class="w-3.5 h-3.5"></i> Base de inventario activa
+                <p class="text-[10px] font-bold uppercase tracking-wider text-blue-600 mb-1 flex items-center gap-1.5">
+                    <i data-lucide="database" class="w-3.5 h-3.5"></i>
+                    Base principal
                 </p>
                 <h3 class="text-lg font-black text-slate-800">
                     {{ base_activa.nombre }}
                 </h3>
                 <p class="text-xs text-slate-500 mt-1">
-                    Creada el <strong class="text-slate-700">{{ base_activa.fecha_creacion|date:"d/m/Y H:i" }}</strong>
-                    por <strong class="text-slate-700">{{ base_activa.creado_por }}</strong>
+                    Creada el
+                    <strong class="text-slate-700">{{ base_activa.fecha_creacion|date:"d/m/Y H:i" }}</strong>
+                    por
+                    <strong class="text-slate-700">{{ base_activa.creado_por }}</strong>
                 </p>
             </div>
-            <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#A3E6CD] text-emerald-900 text-[10px] font-bold uppercase tracking-wider shadow-sm border border-[#84e1bc]">
-                <span class="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse"></span> ACTIVA
-            </span>
+
+            {% if base_activa.estado == "ACTIVA" and not base_activa.fecha_cierre %}
+                <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold uppercase tracking-wider border border-emerald-200">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
+                    ACTIVA
+                </span>
+            {% else %}
+                <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-200 text-slate-700 text-[10px] font-bold uppercase tracking-wider border border-slate-300">
+                    <i data-lucide="lock" class="w-3 h-3"></i>
+                    CERRADA
+                </span>
+            {% endif %}
         </div>
     </div>
     {% else %}
     <div class="bg-white rounded-xl shadow-sm border border-rose-200 overflow-hidden flex items-stretch">
         <div class="w-2 bg-rose-500"></div>
-        <div class="p-5 flex-1 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-rose-50/50">
-            <div>
-                <p class="text-[10px] font-bold uppercase tracking-wider text-rose-600 mb-1 flex items-center gap-1.5">
-                    <i data-lucide="alert-octagon" class="w-3.5 h-3.5"></i> Sin base de inventario activa
-                </p>
-                <h3 class="text-lg font-black text-rose-800">
-                    No hay una base abierta
-                </h3>
-                <p class="text-xs text-rose-600 mt-1">
-                    Debe crear una base de inventario antes de importar productos.
-                </p>
-            </div>
-            <a href="{% url 'inventario:panel_sesiones' %}" class="inline-flex items-center gap-2 bg-[#8D2733] hover:bg-rose-900 text-white font-bold px-4 py-2.5 rounded-lg text-xs shadow-sm transition-colors whitespace-nowrap">
-                Ir a Control de Sesiones <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+        <div class="p-5 flex-1 bg-rose-50/50">
+            <p class="text-[10px] font-bold uppercase tracking-wider text-rose-600 mb-1 flex items-center gap-1.5">
+                <i data-lucide="alert-octagon" class="w-3.5 h-3.5"></i>
+                Sin base principal seleccionada
+            </p>
+            <h3 class="text-lg font-black text-rose-800">
+                Selecciona una base principal
+            </h3>
+            <p class="text-xs text-rose-600 mt-1">
+                Debes seleccionar una base principal y una de sus sub-bases para consultar sus artículos.
+            </p>
+            <a href="{% url 'inventario:bases_productos' %}"
+               class="inline-flex items-center gap-2 mt-4 bg-[#8D2733] hover:bg-rose-900 text-white font-bold px-4 py-2.5 rounded-lg text-xs shadow-sm transition-colors">
+                <i data-lucide="folder-open" class="w-4 h-4"></i>
+                Ir a mis bases
             </a>
         </div>
     </div>
     {% endif %}
 
-    <!-- ================= OPERACIONES DE INVENTARIO CON COLORES UNIFICADOS ================= -->
-    <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-
-        <div class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+    <!-- ================= SUB-BASE SELECCIONADA ================= -->
+    {% if subbase_activa %}
+    <div class="bg-white rounded-xl shadow-sm border border-[#A3E6CD] overflow-hidden flex items-stretch">
+        <div class="w-2 bg-emerald-500"></div>
+        <div class="p-5 flex-1 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-[#E6F7F0]/30">
             <div>
-                <h3 class="text-[11px] font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2">
-                    <i data-lucide="layers" class="w-4 h-4 text-slate-500"></i> Operaciones de inventario
+                <p class="text-[10px] font-bold uppercase tracking-wider text-emerald-700 mb-1 flex items-center gap-1.5">
+                    <i data-lucide="layers" class="w-3.5 h-3.5"></i>
+                    Sub-base seleccionada
+                </p>
+                <h3 class="text-lg font-black text-slate-800">
+                    {{ subbase_activa.nombre }}
                 </h3>
-                <p class="text-[11px] text-slate-500 mt-0.5">
-                    Gestión de entradas, salidas, transferencias y movimientos de inventario.
+                <p class="text-xs text-slate-500 mt-1">
+                    Responsable:
+                    <strong class="text-slate-700">{{ subbase_activa.creado_por }}</strong>
                 </p>
             </div>
-            <span class="hidden sm:inline-flex items-center px-2.5 py-1 rounded-full bg-blue-50 text-[#2563EB] border border-blue-100 text-[9px] font-extrabold uppercase tracking-wider">
-                Operaciones
-            </span>
-        </div>
 
-        <div class="p-5">
-            <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
-                <!-- ENTRADAS (Verde corporativo) -->
-                <a href="{% url 'inventario:registrar_entrada' %}" class="flex flex-col items-center justify-center gap-2 bg-[#287560] hover:bg-[#1f5c4b] text-white font-bold p-4 rounded-xl shadow-sm transition-all text-xs text-center group border border-[#1f5c4b]">
-                    <div class="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center group-hover:scale-110 transition-transform">
-                        <i data-lucide="arrow-down-to-line" class="w-5 h-5 text-white"></i>
-                    </div>
-                    <span>Entradas</span>
-                </a>
-
-                <!-- SALIDAS (Rojo corporativo) -->
-                <a href="{% url 'inventario:registrar_salida' %}" class="flex flex-col items-center justify-center gap-2 bg-[#8D2733] hover:bg-[#701e28] text-white font-bold p-4 rounded-xl shadow-sm transition-all text-xs text-center group border border-[#701e28]">
-                    <div class="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center group-hover:scale-110 transition-transform">
-                        <i data-lucide="arrow-up-from-line" class="w-5 h-5 text-white"></i>
-                    </div>
-                    <span>Salidas</span>
-                </a>
-
-                <!-- TRANSFERENCIAS (Mostaza corporativo) -->
-                <a href="{% url 'inventario:lista_transferencias' %}" class="flex flex-col items-center justify-center gap-2 bg-[#BB8E3B] hover:bg-[#9c752e] text-white font-bold p-4 rounded-xl shadow-sm transition-all text-xs text-center group border border-[#9c752e]">
-                    <div class="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center group-hover:scale-110 transition-transform">
-                        <i data-lucide="arrow-right-left" class="w-5 h-5 text-white"></i>
-                    </div>
-                    <span>Transferencias</span>
-                </a>
-
-                <!-- KARDEX (Azul Oscuro corporativo) -->
-                <a href="{% url 'inventario:kardex' %}" class="flex flex-col items-center justify-center gap-2 bg-[#223145] hover:bg-[#182332] text-white font-bold p-4 rounded-xl shadow-sm transition-all text-xs text-center group border border-[#182332]">
-                    <div class="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center group-hover:scale-110 transition-transform">
-                        <i data-lucide="history" class="w-5 h-5 text-white"></i>
-                    </div>
-                    <span>Kardex</span>
-                </a>
-
-                <!-- INVENTARIO OPERATIVO (Color de acento institucional) -->
-                <a href="{% url 'inventario:inventario_operativo' %}" class="flex flex-col items-center justify-center gap-2 bg-[#0A192F] hover:bg-black border border-[#0A192F] text-white font-bold p-4 rounded-xl shadow-sm transition-all text-xs text-center group md:col-span-3 lg:col-span-1">
-                    <div class="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center group-hover:scale-110 transition-transform">
-                        <i data-lucide="layout-list" class="w-5 h-5 text-white"></i>
-                    </div>
-                    <span>Inventario operativo</span>
-                </a>
-            </div>
+            {% if subbase_activa.estado == "ACTIVA" and not subbase_activa.fecha_cierre and not subbase_activa.conciliacion_aplicada %}
+                <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold uppercase tracking-wider border border-emerald-200">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
+                    ACTIVA
+                </span>
+            {% else %}
+                <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-200 text-slate-700 text-[10px] font-bold uppercase tracking-wider border border-slate-300">
+                    <i data-lucide="lock" class="w-3 h-3"></i>
+                    SOLO CONSULTA
+                </span>
+            {% endif %}
         </div>
     </div>
 
-    <!-- ================= BÚSQUEDA DE PRODUCTOS ================= -->
+        {% if not subbase_activa.excel_importado %}
+        <div class="bg-amber-50 border border-amber-200 rounded-xl p-4 flex items-start gap-3">
+            <i data-lucide="alert-triangle" class="w-5 h-5 text-amber-600 mt-0.5"></i>
+            <div>
+                <p class="text-sm font-bold text-amber-800">Esta sub-base todavía no tiene un Excel importado.</p>
+                <p class="text-xs text-amber-700 mt-1">
+                    Para comenzar, importa el archivo de inventario correspondiente a esta sub-base.
+                </p>
+            </div>
+        </div>
+        {% endif %}
+
+        {% if subbase_activa.excel_importado %}
+        <div class="bg-blue-50 border border-blue-200 rounded-xl p-4 flex items-start gap-3">
+            <i data-lucide="file-check" class="w-5 h-5 text-blue-600 mt-0.5"></i>
+            <div>
+                <p class="text-sm font-bold text-blue-800">Excel importado correctamente.</p>
+                <p class="text-xs text-blue-700 mt-1">
+                    Esta sub-base ya tiene su importación inicial. No se permite cargar otra base de Excel sobre ella.
+                </p>
+            </div>
+        </div>
+        {% endif %}
+
+    {% else %}
+    <div class="bg-white rounded-xl shadow-sm border border-amber-200 overflow-hidden flex items-stretch">
+        <div class="w-2 bg-amber-500"></div>
+        <div class="p-5 flex-1 bg-amber-50/50">
+            <p class="text-[10px] font-bold uppercase tracking-wider text-amber-700 mb-1 flex items-center gap-1.5">
+                <i data-lucide="layers" class="w-3.5 h-3.5"></i>
+                Sin sub-base seleccionada
+            </p>
+            <h3 class="text-lg font-black text-amber-900">
+                Selecciona una sub-base
+            </h3>
+            <p class="text-xs text-amber-800 mt-1">
+                Los artículos, conteos, sesiones y novedades se consultan de forma independiente para cada sub-base.
+            </p>
+            <a href="{% url 'inventario:bases_productos' %}"
+               class="inline-flex items-center gap-2 mt-4 bg-[#2563EB] hover:bg-blue-700 text-white font-bold px-4 py-2.5 rounded-lg text-xs shadow-sm transition-colors">
+                <i data-lucide="folder-open" class="w-4 h-4"></i>
+                Seleccionar sub-base
+            </a>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- ================= BÚSQUEDA ================= -->
+    {% if subbase_activa and subbase_activa.excel_importado %}
     <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
         <form method="GET" action="{% url 'inventario:lista_productos' %}" class="flex flex-col sm:flex-row gap-3 m-0">
             <div class="relative flex-grow">
                 <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
                     <i data-lucide="search" class="w-4 h-4"></i>
                 </div>
-                <input type="text" name="q" value="{{ query }}" placeholder="Buscar por descripción o código..."
+                <input type="text"
+                       name="q"
+                       value="{{ query }}"
+                       placeholder="Buscar por descripción, código o referencia..."
                        class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:border-[#2563EB] text-sm transition-all text-slate-700 shadow-sm">
             </div>
+
             <div class="flex items-center gap-2">
-                <button type="submit" class="w-full sm:w-auto bg-[#2563EB] hover:bg-blue-700 text-white font-bold px-5 py-2.5 rounded-xl shadow-sm transition-colors text-sm border-0 cursor-pointer flex items-center justify-center gap-2">
-                    <i data-lucide="search" class="w-4 h-4"></i> Buscar
+                <button type="submit"
+                        class="w-full sm:w-auto bg-[#2563EB] hover:bg-blue-700 text-white font-bold px-5 py-2.5 rounded-xl shadow-sm transition-colors text-sm border-0 cursor-pointer flex items-center justify-center gap-2">
+                    <i data-lucide="search" class="w-4 h-4"></i>
+                    Buscar
                 </button>
 
                 {% if query %}
-                <a href="{% url 'inventario:lista_productos' %}" class="w-full sm:w-auto flex items-center justify-center gap-2 bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold px-4 py-2.5 rounded-xl border border-rose-200 shadow-sm transition-colors text-sm">
-                    <i data-lucide="x" class="w-4 h-4"></i> Limpiar
+                <a href="{% url 'inventario:lista_productos' %}"
+                   class="w-full sm:w-auto flex items-center justify-center gap-2 bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold px-4 py-2.5 rounded-xl border border-rose-200 shadow-sm transition-colors text-sm">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                    Limpiar
                 </a>
                 {% endif %}
             </div>
         </form>
     </div>
+    {% endif %}
 
-    <!-- ================= TABLA DE PRODUCTOS ================= -->
+    <!-- ================= TABLA DE ARTÍCULOS ================= -->
+    {% if subbase_activa and subbase_activa.excel_importado %}
     <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
 
         <div class="bg-[#0A192F] px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-700">
             <h3 class="text-white font-bold text-sm tracking-wide flex items-center gap-2">
                 <i data-lucide="database" class="w-4 h-4 text-slate-300"></i>
-                {% if query %}Resultados para: "{{ query }}"{% else %}Base de Datos de Artículos{% endif %}
+                {% if query %}
+                    Resultados para: "{{ query }}"
+                {% else %}
+                    Artículos de {{ subbase_activa.nombre }}
+                {% endif %}
             </h3>
-            <span class="bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-[9px] font-extrabold px-2.5 py-1 rounded-full uppercase tracking-widest text-center flex items-center gap-1.5">
-                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> Conexión Activa MariaDB
+
+            <span class="bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-[9px] font-extrabold px-2.5 py-1 rounded-full uppercase tracking-widest text-center">
+                {{ page_obj.paginator.count }} artículos
             </span>
         </div>
 
         <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse min-w-[1000px]">
+            <table class="w-full text-left border-collapse min-w-[1100px]">
                 <thead>
                     <tr class="bg-slate-50 border-b border-slate-200 text-[10px] font-bold text-slate-500 uppercase tracking-wider">
-                        <th class="px-6 py-4">Código de Barras</th>
-                        <th class="px-6 py-4">Descripción del Producto</th>
-                        <th class="px-6 py-4 text-center">Stock Teórico Global</th>
-                        <th class="px-6 py-4">Zonificación (Rack/Espacio/Nivel)</th>
-                        <th class="px-6 py-4 text-center">Acciones</th>
+                        <th class="px-6 py-4">Referencia</th>
+                        <th class="px-6 py-4">Descripción</th>
+                        <th class="px-6 py-4">Código de barras</th>
+                        <th class="px-6 py-4 text-center">Stock</th>
+                        <th class="px-6 py-4 text-center">Costo</th>
+                        <th class="px-6 py-4 text-center">Estado</th>
                     </tr>
                 </thead>
+
                 <tbody class="divide-y divide-slate-100 text-sm">
                     {% for producto in page_obj %}
                     <tr class="hover:bg-slate-50 transition-colors">
 
-                        <!-- CÓDIGO -->
-                        <td class="px-6 py-4 font-mono font-bold text-slate-600 tracking-wide whitespace-nowrap">
-                            <span class="bg-slate-100 px-2 py-1 rounded border border-slate-200">{{ producto.codigo_barras }}</span>
+                        <td class="px-6 py-4 text-slate-600 font-semibold whitespace-nowrap">
+                            {{ producto.numero_articulo|default:"—" }}
                         </td>
 
-                        <!-- DESCRIPCIÓN -->
-                        <td class="px-6 py-4 text-slate-800 font-bold min-w-[200px]">
+                        <td class="px-6 py-4 text-slate-800 font-bold min-w-[250px]">
                             {{ producto.descripcion }}
                         </td>
 
-                        <!-- STOCK -->
+                        <td class="px-6 py-4 font-mono font-bold text-slate-600 tracking-wide whitespace-nowrap">
+                            <span class="bg-slate-100 px-2 py-1 rounded border border-slate-200">
+                                {{ producto.codigo_barras }}
+                            </span>
+                        </td>
+
                         <td class="px-6 py-4 text-center whitespace-nowrap">
-                            <span class="font-black text-lg text-[#2563EB]">{{ producto.stock_teorico }}</span>
-                            <span class="block text-[9px] font-bold text-slate-400 uppercase tracking-wider">Unidades</span>
+                            <span class="font-black text-lg text-[#2563EB]">
+                                {{ producto.stock_teorico }}
+                            </span>
+                            <span class="block text-[9px] font-bold text-slate-400 uppercase tracking-wider">
+                                Unidades
+                            </span>
                         </td>
 
-                        <!-- ZONIFICACIÓN MÚLTIPLE -->
-                        <td class="px-6 py-4 min-w-[250px]">
-                            <div class="flex flex-wrap items-center gap-2">
-                                {% for stock in producto.stocks_por_ubicacion.all %}
-                                    {% if stock.cantidad > 0 %}
-                                        <div class="inline-flex items-center gap-2 bg-white border border-slate-200 px-3 py-1.5 rounded-lg text-[11px] font-bold text-slate-600 shadow-sm">
-                                            <i data-lucide="map-pin" class="w-3.5 h-3.5 text-slate-400"></i>
-                                            <span>
-                                                {{ stock.ubicacion.rack }} / {{ stock.ubicacion.espacio }} / {{ stock.ubicacion.nivel }}
-                                            </span>
-                                            <span class="bg-blue-50 text-[#2563EB] px-1.5 rounded">
-                                                {{ stock.cantidad }} und.
-                                            </span>
-                                        </div>
-                                    {% endif %}
-                                {% empty %}
-                                    <span class="inline-flex items-center gap-1.5 bg-slate-50 px-3 py-1.5 rounded-lg text-[10px] font-bold text-slate-400 uppercase tracking-wider border border-slate-200">
-                                        <i data-lucide="map-pin-off" class="w-3.5 h-3.5"></i> Sin ubicación
-                                    </span>
-                                {% endfor %}
-                            </div>
+                        <td class="px-6 py-4 text-center text-slate-700 font-semibold whitespace-nowrap">
+                            $ {{ producto.precio_articulo|default:"0" }}
                         </td>
 
-                        <!-- ACCIONES -->
                         <td class="px-6 py-4 text-center">
-                            <a href="{% url 'inventario:editar_producto' producto.id %}"
-                               class="inline-flex items-center gap-1.5 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 font-bold px-3 py-1.5 rounded-lg shadow-sm transition-colors text-xs">
-                                <i data-lucide="edit-2" class="w-3.5 h-3.5"></i> Editar
-                            </a>
+                            {% if producto.producto.estado == "ACTIVO" %}
+                                <span class="inline-flex items-center gap-1.5 bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold px-3 py-1.5 rounded-full text-xs">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                    {{ producto.producto.get_estado_display }}
+                                </span>
+                            {% else %}
+                                <span class="inline-flex items-center gap-1.5 bg-slate-100 text-slate-600 border border-slate-200 font-bold px-3 py-1.5 rounded-full text-xs">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
+                                    {{ producto.producto.get_estado_display }}
+                                </span>
+                            {% endif %}
                         </td>
                     </tr>
+
                     {% empty %}
                     <tr>
-                        <td colspan="5" class="px-6 py-16 text-center bg-slate-50/50">
+                        <td colspan="6" class="px-6 py-16 text-center bg-slate-50/50">
                             <div class="w-16 h-16 bg-white rounded-full shadow-sm flex items-center justify-center mx-auto mb-3 text-slate-300 border border-slate-200">
                                 <i data-lucide="search-x" class="w-8 h-8"></i>
                             </div>
-                            <strong class="block text-slate-800 text-sm mb-1">No se encontraron coincidencias</strong>
-                            <p class="text-xs text-slate-500">Prueba buscando con otro término.</p>
+                            <strong class="block text-slate-800 text-sm mb-1">
+                                No se encontraron artículos
+                            </strong>
+                            <p class="text-xs text-slate-500">
+                                Prueba buscando con otro término o verifica el contenido de esta sub-base.
+                            </p>
                         </td>
                     </tr>
                     {% endfor %}
@@ -251,23 +322,29 @@
         </div>
     </div>
 
-    <!-- ================= CONTROLES DE PAGINACIÓN ================= -->
+    <!-- ================= PAGINACIÓN ================= -->
+    {% if page_obj.paginator.num_pages > 1 %}
     <div class="flex items-center justify-between border border-slate-200 bg-white px-4 py-3 sm:px-6 mt-4 rounded-xl shadow-sm">
         <div class="hidden sm:flex sm:flex-1 sm:items-center sm:justify-between">
             <div>
                 <p class="text-xs text-slate-500">
-                    Página <span class="font-bold text-slate-800">{{ page_obj.number }}</span> de <span class="font-bold text-slate-800">{{ page_obj.paginator.num_pages }}</span>
+                    Página
+                    <span class="font-bold text-slate-800">{{ page_obj.number }}</span>
+                    de
+                    <span class="font-bold text-slate-800">{{ page_obj.paginator.num_pages }}</span>
                 </p>
             </div>
+
             <div>
                 <nav class="isolate inline-flex -space-x-px rounded-md shadow-sm" aria-label="Pagination">
 
                     {% if page_obj.has_previous %}
-                        <a href="?page=1{% if query %}&q={{ query }}{% endif %}"
+                        <a href="?page=1{% if query %}&q={{ query|urlencode }}{% endif %}"
                            class="relative inline-flex items-center rounded-l-md px-3 py-2 text-xs font-bold text-slate-500 ring-1 ring-inset ring-slate-300 hover:bg-slate-50 transition-colors">
                             &laquo; Primera
                         </a>
-                        <a href="?page={{ page_obj.previous_page_number }}{% if query %}&q={{ query }}{% endif %}"
+
+                        <a href="?page={{ page_obj.previous_page_number }}{% if query %}&q={{ query|urlencode }}{% endif %}"
                            class="relative inline-flex items-center px-3 py-2 text-xs font-bold text-slate-500 ring-1 ring-inset ring-slate-300 hover:bg-slate-50 transition-colors">
                             Anterior
                         </a>
@@ -278,11 +355,12 @@
                     </span>
 
                     {% if page_obj.has_next %}
-                        <a href="?page={{ page_obj.next_page_number }}{% if query %}&q={{ query }}{% endif %}"
+                        <a href="?page={{ page_obj.next_page_number }}{% if query %}&q={{ query|urlencode }}{% endif %}"
                            class="relative inline-flex items-center px-3 py-2 text-xs font-bold text-slate-500 ring-1 ring-inset ring-slate-300 hover:bg-slate-50 transition-colors">
                             Siguiente
                         </a>
-                        <a href="?page={{ page_obj.paginator.num_pages }}{% if query %}&q={{ query }}{% endif %}"
+
+                        <a href="?page={{ page_obj.paginator.num_pages }}{% if query %}&q={{ query|urlencode }}{% endif %}"
                            class="relative inline-flex items-center rounded-r-md px-3 py-2 text-xs font-bold text-slate-500 ring-1 ring-inset ring-slate-300 hover:bg-slate-50 transition-colors">
                             Última &raquo;
                         </a>
@@ -292,6 +370,8 @@
             </div>
         </div>
     </div>
+    {% endif %}
+    {% endif %}
 
 </div>
 {% endblock %}

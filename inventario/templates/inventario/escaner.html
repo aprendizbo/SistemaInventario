@@ -45,14 +45,14 @@
                 </p>
             </div>
 
-            <!-- CONTENEDOR DE ENTRADA (Multiplicador y Lector) -->
+            <!-- CAMPO DE CAPTURA (Multiplicador y Lector) -->
             <div class="flex items-center space-x-3 max-w-md mx-auto">
                 <div class="relative w-24 shrink-0">
                     <span class="absolute left-3 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-400 uppercase tracking-wider">X</span>
                     <input type="number" 
                            id="multiplicador" 
                            value="1" 
-                           min="1"
+                           min="0"
                            class="multiplier-input w-full pl-8 pr-2 py-4 text-center font-mono font-black text-xl text-slate-800 bg-slate-50 border-2 border-slate-200 rounded-xl animacion-suave placeholder-slate-300">
                 </div>
                 
@@ -93,15 +93,12 @@
                     <p class="font-bold text-slate-500 uppercase tracking-wider text-[10px] mt-1">Descripción:</p>
                     <p id="up-descripcion" class="text-right font-bold text-slate-800 truncate">-</p>
                     
-                    <p class="font-bold text-slate-500 uppercase tracking-wider text-[10px] mt-1">Ubicación:</p>
-                    <p id="up-ubicacion" class="text-right font-semibold text-slate-700">-</p>
-                    
                     <hr class="col-span-2 my-2 border-slate-200">
                     
                     <p class="font-bold text-slate-500 uppercase tracking-wider text-[10px] mt-2">Contado Total:</p>
                     <p id="up-contado" class="text-right font-black text-[#2563EB] text-xl">-</p>
                     
-                    <p class="font-bold text-slate-500 uppercase tracking-wider text-[10px] mt-1">Stock Teórico:</p>
+                    <p class="font-bold text-slate-500 uppercase tracking-wider text-[10px] mt-1">Stock:</p>
                     <p id="up-stock" class="text-right font-bold text-slate-700">-</p>
                     
                     <p class="font-bold text-slate-500 uppercase tracking-wider text-[10px] mt-1">Diferencia:</p>
@@ -163,7 +160,6 @@
 {% endblock %}
 
 {% block extra_js %}
-<!-- TODO SU CÓDIGO JS ESTÁ EXACTAMENTE IGUAL A SU VERSIÓN ORIGINAL, SIN TOCAR NI UNA COMA -->
 <script>
     const inputCodigo = document.getElementById('codigo');
     const inputMultiplicador = document.getElementById('multiplicador');
@@ -225,7 +221,24 @@
             if (isProcessing) return; // Evitar ráfagas rápidas de la PDA
 
             let codigo = inputCodigo.value.trim();
-            let cantidad = parseInt(inputMultiplicador.value) || 1;
+            let cantidadTexto = inputMultiplicador.value.trim();
+            let cantidad = Number(cantidadTexto);
+
+            if (
+                cantidadTexto === '' ||
+                !Number.isSafeInteger(cantidad) ||
+                cantidad < 0 ||
+                cantidad > 4294967295
+            ) {
+                mostrarAlerta(
+                    'error',
+                    'Cantidad inválida',
+                    'Ingrese una cantidad entera entre 0 y 4.294.967.295.'
+                );
+                inputMultiplicador.focus();
+                inputMultiplicador.select();
+                return;
+            }
             
             if (codigo !== '') {
                 procesarCodigo(codigo, cantidad);
@@ -284,11 +297,6 @@
                 panelUltimoProducto.classList.remove('hidden');
                 document.getElementById('up-codigo').textContent = data.codigo || '-';
                 document.getElementById('up-descripcion').textContent = data.producto || '-';
-                
-                const ubicacionStr = [data.rack, data.espacio, data.nivel]
-                    .filter(val => val && val.trim() !== '')
-                    .join(' - ');
-                document.getElementById('up-ubicacion').textContent = ubicacionStr || 'No asignada';
                 
                 let stockTeorico = parseInt(data.stock_teorico || 0);
                 let cantContada = parseInt(data.cantidad || 0);

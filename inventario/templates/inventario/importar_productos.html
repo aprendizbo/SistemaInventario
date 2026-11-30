@@ -1,53 +1,183 @@
+
 {% extends 'inventario/base.html' %}
+
+{% block title %}Importar Inventario | Boccherini{% endblock %}
 
 {% block content %}
 <div class="max-w-xl mx-auto py-8">
-    
+
+    <!-- ENCABEZADO -->
+    <div class="mb-5">
+        <h2 class="text-2xl font-bold text-slate-900 flex items-center gap-2">
+            <i data-lucide="file-spreadsheet" class="w-6 h-6 text-[#0055A5]"></i>
+            Importar Inventario
+        </h2>
+
+        <p class="text-sm text-slate-500 mt-1">
+            Cargue los artículos correspondientes a la sub-base seleccionada.
+        </p>
+    </div>
+
     <!-- CONTENEDOR PRINCIPAL -->
     <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-        
-        <!-- ENCABEZADO -->
+
+        <!-- ENCABEZADO DEL FORMULARIO -->
         <div class="bg-[#0A192F] px-6 py-6 text-center border-b border-slate-700">
             <div class="w-12 h-12 bg-blue-900/50 rounded-full flex items-center justify-center mx-auto mb-3 border border-blue-800">
                 <i data-lucide="file-spreadsheet" class="w-6 h-6 text-emerald-400"></i>
             </div>
-            <h2 class="text-xl font-bold text-white tracking-wide">Importar Maestro de Productos</h2>
+
+            <h2 class="text-xl font-bold text-white tracking-wide">
+                Importar Excel a Sub-base
+            </h2>
+
+            <p class="text-xs text-slate-400 mt-2">
+                Carga independiente de inventario
+            </p>
         </div>
 
         <div class="p-6 sm:p-8">
-            <p class="text-sm text-slate-500 text-center mb-8 leading-relaxed max-w-md mx-auto">
-                Sube el archivo en formato Excel (.xlsx, .xls) con la estructura requerida para actualizar el sistema de inventario.
-            </p>
 
+            <!-- SUB-BASE DE DESTINO -->
+            {% if subbase_activa %}
+            <div class="bg-blue-50 border border-blue-200 rounded-xl p-4 mb-6">
+                <p class="text-[10px] font-bold uppercase tracking-wider text-blue-600 mb-1 flex items-center gap-1.5">
+                    <i data-lucide="layers" class="w-3.5 h-3.5"></i>
+                    Sub-base de destino
+                </p>
+
+                <h3 class="text-base font-black text-slate-800">
+                    {{ subbase_activa.nombre }}
+                </h3>
+
+                <p class="text-xs text-slate-500 mt-1">
+                    Base principal: {{ subbase_activa.base_principal.nombre }}
+                </p>
+            </div>
+            {% endif %}
+
+            <!-- INFORMACIÓN -->
+            <div class="text-sm text-slate-600 text-center mb-6 leading-relaxed max-w-xl mx-auto">
+                <p>
+                    Seleccione el archivo Excel con los productos correspondientes
+                    exclusivamente a esta sub-base.
+                </p>
+                <p class="mt-2 text-xs">
+                    El Stock y el Costo son propios de esta sub-base y no modifican
+                    los datos del Catálogo General ni los de otras sub-bases.
+                </p>
+            </div>
+
+            <!-- ADVERTENCIA -->
+            <div class="p-4 bg-amber-50 border border-amber-200 rounded-xl mb-6">
+                <div class="flex items-start gap-2">
+                    <i data-lucide="alert-triangle" class="w-5 h-5 text-amber-600 mt-0.5 shrink-0"></i>
+
+                    <div>
+                        <p class="text-xs font-bold text-amber-800 mb-1">
+                            Importante antes de continuar
+                        </p>
+
+                        <ul class="text-xs text-amber-700 space-y-1 list-disc pl-4">
+                            <li>Solo se permite una importación inicial por sub-base.</li>
+                            <li>El archivo debe contener las columnas requeridas.</li>
+                            <li>Los códigos de barras se validan dentro de esta sub-base.</li>
+                            <li>Si un producto ya existe en el catálogo maestro, se reutiliza sin modificar sus datos globales.</li>
+                            <li>La información importada se guarda en las asociaciones propias de esta sub-base.</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ESTRUCTURA DEL EXCEL -->
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 mb-6">
+                <p class="text-xs font-bold text-slate-700 mb-2 flex items-center gap-2">
+                    <i data-lucide="table" class="w-4 h-4 text-blue-600"></i>
+                    Columnas requeridas en el Excel
+                </p>
+
+                <div class="flex flex-wrap gap-2">
+                    {% for columna in columnas_excel %}
+                        <span class="px-2.5 py-1 bg-white border border-slate-200 rounded-md text-[11px] font-mono text-slate-600">
+                            {{ columna }}
+                        </span>
+                    {% empty %}
+                        <span class="px-2.5 py-1 bg-white border border-slate-200 rounded-md text-[11px] font-mono text-slate-600">Referencia</span>
+                        <span class="px-2.5 py-1 bg-white border border-slate-200 rounded-md text-[11px] font-mono text-slate-600">Descripción</span>
+                        <span class="px-2.5 py-1 bg-white border border-slate-200 rounded-md text-[11px] font-mono text-slate-600">Código de barras</span>
+                        <span class="px-2.5 py-1 bg-white border border-slate-200 rounded-md text-[11px] font-mono text-slate-600">Stock</span>
+                        <span class="px-2.5 py-1 bg-white border border-slate-200 rounded-md text-[11px] font-mono text-slate-600">Costo</span>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- FORMULARIO -->
             <form method="POST" enctype="multipart/form-data" class="m-0">
                 {% csrf_token %}
-                
-                <!-- ÁREA DE CARGA DE ARCHIVO (DROP AREA) -->
-                <div class="relative flex flex-col items-center justify-center w-full p-10 border-2 border-dashed border-slate-300 rounded-xl bg-slate-50 hover:bg-blue-50/50 hover:border-[#2563EB] transition-colors cursor-pointer group">
-                    
+
+                <!-- ÁREA DE CARGA -->
+                <label for="archivo_excel"
+                       class="relative flex flex-col items-center justify-center w-full p-10 border-2 border-dashed border-slate-300 rounded-xl bg-slate-50 hover:bg-blue-50/50 hover:border-[#2563EB] transition-colors cursor-pointer group">
+
                     <i data-lucide="upload-cloud" class="w-10 h-10 text-slate-300 mb-3 group-hover:text-[#2563EB] transition-colors"></i>
-                    
+
                     <span class="bg-white border border-slate-200 text-slate-700 px-4 py-2 rounded-lg font-bold text-xs mb-2 shadow-sm group-hover:border-blue-200 transition-colors">
                         Explorar archivos
                     </span>
-                    
-                    <span class="text-xs font-medium text-slate-500" id="file-name">
-                        o arrastra tu documento aquí
-                    </span>
-                    
-                    <!-- Input real oculto -->
-                    <input class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" type="file" name="archivo_excel" accept=".xlsx, .xls" required 
-                           onchange="document.getElementById('file-name').innerHTML = `<strong class='text-[#2563EB]'>Archivo seleccionado:</strong> ${this.files[0].name}`">
-                </div>
 
-                <!-- BOTÓN DE ENVÍO -->
-                <button type="submit" class="w-full bg-[#2563EB] hover:bg-blue-700 text-white font-bold py-3.5 px-4 rounded-xl text-sm transition-colors shadow-sm mt-6 flex items-center justify-center gap-2 border-0 cursor-pointer">
-                    Subir y Procesar Archivo <i data-lucide="upload" class="w-4 h-4"></i>
+                    <span class="text-xs font-medium text-slate-500 text-center" id="file-name">
+                        Seleccione o arrastre su documento aquí
+                    </span>
+
+                    <span class="text-[10px] text-slate-400 mt-2">
+                        Formatos permitidos: XLSX, XLS, CSV y ODS
+                    </span>
+
+                    <input
+                        id="archivo_excel"
+                        class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                        type="file"
+                        name="archivo_excel"
+                        accept=".xlsx,.xls,.csv,.ods"
+                        required
+                        onchange="mostrarNombreArchivo(this)"
+                    >
+                </label>
+
+                <!-- BOTÓN -->
+                <button type="submit"
+                        class="w-full bg-[#2563EB] hover:bg-blue-700 text-white font-bold py-3.5 px-4 rounded-xl text-sm transition-colors shadow-sm mt-6 flex items-center justify-center gap-2 border-0 cursor-pointer">
+
+                    Importar en esta Sub-base
+                    <i data-lucide="upload" class="w-4 h-4"></i>
                 </button>
 
             </form>
+
+            <!-- VOLVER -->
+            <div class="text-center mt-5">
+                <a href="{% url 'inventario:lista_productos' %}"
+                   class="text-xs font-bold text-slate-500 hover:text-[#0055A5] transition-colors inline-flex items-center gap-1.5">
+                    <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+                    Volver a los artículos
+                </a>
+            </div>
+
         </div>
     </div>
-
 </div>
+
+<script>
+    function mostrarNombreArchivo(input) {
+        const contenedor = document.getElementById('file-name');
+
+        if (input.files && input.files.length > 0) {
+            contenedor.innerHTML =
+                "<strong class='text-[#2563EB]'>Archivo seleccionado:</strong> " +
+                input.files[0].name;
+        } else {
+            contenedor.textContent = "Seleccione o arrastre su documento aquí";
+        }
+    }
+</script>
 {% endblock %}

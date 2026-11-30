@@ -1,37 +1,59 @@
 from django import forms
-from .models import Producto, TransferenciaInventario, Ubicacion
+from django.core.validators import MaxValueValidator
+
+from .models import Producto, BaseProducto
+from .services.conteos import MAX_CANTIDAD
+
+
+def _configurar_limite_stock(formulario):
+    campo = formulario.fields['stock_teorico']
+    campo.max_value = MAX_CANTIDAD
+
+    if not any(
+        isinstance(validador, MaxValueValidator)
+        and validador.limit_value == MAX_CANTIDAD
+        for validador in campo.validators
+    ):
+        campo.validators.append(MaxValueValidator(MAX_CANTIDAD))
+
+    campo.widget.attrs['min'] = '0'
+    campo.widget.attrs['max'] = str(MAX_CANTIDAD)
+
 
 class ProductoForm(forms.ModelForm):
+    """
+    Formulario para administrar el catálogo maestro.
+
+    El catálogo maestro solo administra:
+    código de barras, referencia y descripción.
+    El stock y el costo pertenecen a cada subbase.
+    """
+
     class Meta:
         model = Producto
         fields = [
             'codigo_barras',
             'numero_articulo',
             'descripcion',
-            'stock_teorico',
-            'precio_articulo',
-            'ubicacion'
         ]
         widgets = {
             'codigo_barras': forms.TextInput(attrs={
                 'class': 'w-full bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg focus:ring-boccherini-blue focus:border-boccherini-blue block p-2.5',
                 'placeholder': 'Ej. 770123456789'
             }),
+            'numero_articulo': forms.TextInput(attrs={
+                'class': 'w-full bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg focus:ring-boccherini-blue focus:border-boccherini-blue block p-2.5',
+                'placeholder': 'Referencia'
+            }),
             'descripcion': forms.TextInput(attrs={
                 'class': 'w-full bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg focus:ring-boccherini-blue focus:border-boccherini-blue block p-2.5',
-                'placeholder': 'Ej. Ducha Eléctrica...'
-            }),
-            'stock_teorico': forms.NumberInput(attrs={
-                'class': 'w-full bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg focus:ring-boccherini-blue focus:border-boccherini-blue block p-2.5',
-                'placeholder': 'Ej. 100'
-            }),
-            'ubicacion': forms.Select(attrs={
-                'class': 'w-full bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg focus:ring-boccherini-blue focus:border-boccherini-blue block p-2.5'
+                'placeholder': 'Descripción'
             }),
         }
 
     def clean_codigo_barras(self):
         codigo = self.cleaned_data.get('codigo_barras', '').strip()
+
         if not codigo:
             raise forms.ValidationError(
                 'El código de barras es obligatorio.'
@@ -53,136 +75,86 @@ class ProductoForm(forms.ModelForm):
         return codigo
 
 
-class UbicacionForm(forms.ModelForm):
+class BaseProductoForm(forms.ModelForm):
+    """
+    Formulario para modificar los datos particulares de un producto
+    asociado a una subbase.
+
+    No modifica el producto maestro.
+    """
 
     class Meta:
-        model = Ubicacion
+        model = BaseProducto
         fields = [
             'codigo_barras',
-            'rack',
-            'espacio',
-            'nivel',
+            'numero_articulo',
+            'descripcion',
+            'stock_teorico',
+            'precio_articulo',
         ]
         widgets = {
             'codigo_barras': forms.TextInput(attrs={
-                'class': (
-                    'w-full bg-slate-50 border border-slate-300 '
-                    'text-slate-900 text-sm rounded-lg '
-                    'focus:ring-boccherini-blue '
-                    'focus:border-boccherini-blue block p-2.5'
-                ),
-                'placeholder': 'Ej. UB-R01-E03-N02',
+                'class': 'w-full bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg focus:ring-boccherini-blue focus:border-boccherini-blue block p-2.5',
+                'placeholder': 'Ej. 770123456789'
             }),
-            'rack': forms.TextInput(attrs={
-                'class': (
-                    'w-full bg-slate-50 border border-slate-300 '
-                    'text-slate-900 text-sm rounded-lg '
-                    'focus:ring-boccherini-blue '
-                    'focus:border-boccherini-blue block p-2.5'
-                ),
-                'placeholder': 'Ej. R01',
+            'numero_articulo': forms.TextInput(attrs={
+                'class': 'w-full bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg focus:ring-boccherini-blue focus:border-boccherini-blue block p-2.5',
+                'placeholder': 'Referencia'
             }),
-            'espacio': forms.TextInput(attrs={
-                'class': (
-                    'w-full bg-slate-50 border border-slate-300 '
-                    'text-slate-900 text-sm rounded-lg '
-                    'focus:ring-boccherini-blue '
-                    'focus:border-boccherini-blue block p-2.5'
-                ),
-                'placeholder': 'Ej. E03',
+            'descripcion': forms.TextInput(attrs={
+                'class': 'w-full bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg focus:ring-boccherini-blue focus:border-boccherini-blue block p-2.5',
+                'placeholder': 'Descripción'
             }),
-            'nivel': forms.TextInput(attrs={
-                'class': (
-                    'w-full bg-slate-50 border border-slate-300 '
-                    'text-slate-900 text-sm rounded-lg '
-                    'focus:ring-boccherini-blue '
-                    'focus:border-boccherini-blue block p-2.5'
-                ),
-                'placeholder': 'Ej. N02',
+            'stock_teorico': forms.NumberInput(attrs={
+                'class': 'w-full bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg focus:ring-boccherini-blue focus:border-boccherini-blue block p-2.5',
+                'placeholder': 'Stock'
+            }),
+            'precio_articulo': forms.NumberInput(attrs={
+                'class': 'w-full bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg focus:ring-boccherini-blue focus:border-boccherini-blue block p-2.5',
+                'placeholder': 'Costo',
+                'step': '0.0001',
+                'min': '0',
             }),
         }
+
+    def __init__(self, *args, subbase=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.subbase = subbase
+        _configurar_limite_stock(self)
 
     def clean_codigo_barras(self):
-        codigo = self.cleaned_data['codigo_barras'].strip()
+        codigo = self.cleaned_data.get('codigo_barras', '').strip()
+
         if not codigo:
             raise forms.ValidationError(
-                'El código de barras de la ubicación es obligatorio.'
+                'El código de barras es obligatorio.'
             )
+
+        if self.subbase is None:
+            raise forms.ValidationError(
+                'No se pudo determinar la subbase del inventario.'
+            )
+
+        asociaciones = BaseProducto.objects.filter(
+            subbase=self.subbase,
+            codigo_barras=codigo
+        )
+
+        if self.instance and self.instance.pk:
+            asociaciones = asociaciones.exclude(pk=self.instance.pk)
+
+        if asociaciones.exists():
+            raise forms.ValidationError(
+                'Este código de barras ya existe en esta subbase.'
+            )
+
+        if not Producto.objects.filter(
+            codigo_barras=codigo,
+            estado='ACTIVO',
+        ).exists():
+            raise forms.ValidationError(
+                'Este código no existe en la Base General de Productos '
+                'o se encuentra archivado. Solicite su registro al administrador.'
+            )
+
         return codigo
-
-    def clean(self):
-        cleaned_data = super().clean()
-        rack = cleaned_data.get('rack')
-        espacio = cleaned_data.get('espacio')
-        nivel = cleaned_data.get('nivel')
-
-        if rack:
-            cleaned_data['rack'] = rack.strip()
-        if espacio:
-            cleaned_data['espacio'] = espacio.strip()
-        if nivel:
-            cleaned_data['nivel'] = nivel.strip()
-
-        return cleaned_data
-
-class TransferenciaInventarioForm(forms.ModelForm):
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.fields['producto'].queryset = Producto.objects.filter(
-            estado='ACTIVO'
-        ).order_by('descripcion')
-
-    class Meta:
-        model = TransferenciaInventario
-        fields = [
-            'producto',
-            'cantidad',
-            'ubicacion_origen',
-            'ubicacion_destino',
-            'motivo',
-            'observacion',
-        ]
-        widgets = {
-            'producto': forms.Select(attrs={
-                'class': 'w-full bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg focus:ring-boccherini-blue focus:border-boccherini-blue block p-2.5'
-            }),
-            'cantidad': forms.NumberInput(attrs={
-                'class': 'w-full bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg focus:ring-boccherini-blue focus:border-boccherini-blue block p-2.5',
-                'min': 1,
-            }),
-            'ubicacion_origen': forms.Select(attrs={
-                'class': 'w-full bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg focus:ring-boccherini-blue focus:border-boccherini-blue block p-2.5'
-            }),
-            'ubicacion_destino': forms.Select(attrs={
-                'class': 'w-full bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg focus:ring-boccherini-blue focus:border-boccherini-blue block p-2.5'
-            }),
-            'motivo': forms.TextInput(attrs={
-                'class': 'w-full bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg focus:ring-boccherini-blue focus:border-boccherini-blue block p-2.5',
-                'placeholder': 'Motivo de la transferencia'
-            }),
-            'observacion': forms.Textarea(attrs={
-                'class': 'w-full bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg focus:ring-boccherini-blue focus:border-boccherini-blue block p-2.5',
-                'rows': 3,
-                'placeholder': 'Observaciones adicionales'
-            }),
-        }
-
-    def clean(self):
-        cleaned_data = super().clean()
-
-        origen = cleaned_data.get('ubicacion_origen')
-        destino = cleaned_data.get('ubicacion_destino')
-        cantidad = cleaned_data.get('cantidad')
-
-        if origen and destino and origen == destino:
-            raise forms.ValidationError(
-                'La ubicación de origen y destino deben ser diferentes.'
-            )
-
-        if cantidad is not None and cantidad <= 0:
-            raise forms.ValidationError(
-                'La cantidad debe ser mayor que cero.'
-            )
-
-        return cleaned_data

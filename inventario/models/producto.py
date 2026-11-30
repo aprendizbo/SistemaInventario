@@ -1,12 +1,14 @@
+from django.core.validators import MaxValueValidator
 from django.db import models
-from django.db.models import Sum, F, Q, Case, When, Value
-from import_export import resources, fields
-from import_export.widgets import ForeignKeyWidget
+from django.db.models import Case, F, Sum, Value, When
+from import_export import resources
+from import_export.fields import Field
 
-from .ubicacion import Ubicacion
+from ..services.conteos import MAX_CANTIDAD
 
 
 class Producto(models.Model):
+
     ESTADOS = [
         ('ACTIVO', 'Activo'),
         ('ARCHIVADO', 'Archivado'),
@@ -17,20 +19,20 @@ class Producto(models.Model):
         choices=ESTADOS,
         default='ACTIVO',
         db_index=True,
-        help_text="Estado del producto en el inventario"
+        help_text='Estado del producto en el catálogo maestro',
     )
 
     codigo_barras = models.CharField(
         max_length=100,
         unique=False,
-        help_text="Código de barras del producto"
+        help_text='Código de barras del producto',
     )
 
     codigo_barras_activo = models.GeneratedField(
         expression=Case(
             When(
                 estado='ACTIVO',
-                then=F('codigo_barras')
+                then=F('codigo_barras'),
             ),
             default=Value(None),
             output_field=models.CharField(max_length=100),
@@ -44,87 +46,84 @@ class Producto(models.Model):
         max_length=100,
         blank=True,
         default='',
-        help_text="Número de artículo del catálogo"
+        help_text='Referencia del producto en el catálogo maestro',
     )
 
     precio_articulo = models.DecimalField(
         max_digits=12,
         decimal_places=4,
         default=0,
-        help_text="Precio del artículo"
+        help_text='Costo de referencia del producto',
     )
 
     descripcion = models.CharField(
         max_length=255,
-        help_text="Nombre o descripción del producto"
+        help_text='Descripción del producto',
     )
 
     stock_teorico = models.PositiveIntegerField(
         default=0,
-        help_text="Cantidad esperada en sistema"
+        validators=[MaxValueValidator(MAX_CANTIDAD)],
+        help_text='Stock de referencia del producto',
     )
 
-    ubicacion = models.ForeignKey(
-        Ubicacion,
-        on_delete=models.SET_NULL,
-        blank=True,
-        null=True,
-        related_name='productos',
-        help_text="Ubicación física del producto"
-    )
+    class Meta:
+        ordering = ['descripcion', 'id']
+        verbose_name = 'Producto maestro'
+        verbose_name_plural = 'Productos maestros'
 
     def __str__(self):
-        ubicacion_str = (
-            str(self.ubicacion)
-            if self.ubicacion
-            else "Sin ubicación"
-        )
-
-        return (
-            f"{self.codigo_barras} | "
-            f"{self.descripcion} | "
-            f"{ubicacion_str}"
-        )
+        return f'{self.codigo_barras} | {self.descripcion}'
 
     def get_variacion(self, sesion_id):
+        """
+        Calcula la variación usando las asociaciones de productos
+        pertenecientes a la sesión indicada.
+        """
+
         total_contado = (
-            self.conteos
-            .filter(sesion_id=sesion_id)
+            self.asociaciones_subbase
+            .filter(conteos__sesion_id=sesion_id)
             .aggregate(
-                Sum('cantidad')
-            )['cantidad__sum']
+                total=Sum('conteos__cantidad')
+            )['total']
             or 0
         )
 
-        return total_contado - self.stock_teorico
+        base_producto = self.asociaciones_subbase.filter(
+            conteos__sesion_id=sesion_id
+        ).first()
+
+        if base_producto is None:
+            return 0
+
+        return total_contado - base_producto.stock_teorico
 
 
 class ProductoResource(resources.ModelResource):
-
-    ubicacion = fields.Field(
-        column_name='ubicacion',
-        attribute='ubicacion',
-        widget=ForeignKeyWidget(
-            Ubicacion,
-            field='codigo_barras'
-        )
+    numero_articulo = Field(
+        attribute='numero_articulo',
+        column_name='Referencia',
     )
-
-    def get_instance(self, instance_loader, row):
-        """
-        Siempre crea un producto nuevo durante la importación.
-        No reutiliza ni modifica productos de bases anteriores.
-        """
-        return None
+    descripcion = Field(
+        attribute='descripcion',
+        column_name='Descripción',
+    )
+    codigo_barras = Field(
+        attribute='codigo_barras',
+        column_name='Código de barras',
+    )
 
     class Meta:
         model = Producto
         fields = (
-            'codigo_barras',
             'numero_articulo',
-            'precio_articulo',
             'descripcion',
-            'stock_teorico',
-            'ubicacion'
+            'codigo_barras',
+        )
+        export_order = (
+            'numero_articulo',
+            'descripcion',
+            'codigo_barras',
         )
         import_id_fields = ('codigo_barras',)

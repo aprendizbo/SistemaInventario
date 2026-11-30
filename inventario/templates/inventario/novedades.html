@@ -1,4 +1,4 @@
-{% extends 'inventario/base.html' %}
+﻿{% extends 'inventario/base.html' %}
 
 {% block title %}Novedades en Vivo | Boccherini{% endblock %}
 
@@ -52,6 +52,7 @@
                     <tr class="bg-slate-50 border-b border-slate-200 text-[10px] font-bold text-slate-500 uppercase tracking-wider">
                         <th class="px-6 py-4">Sesión</th>
                         <th class="px-6 py-4">Código escaneado</th>
+                        <th class="px-6 py-4">Resultado Catálogo General</th>
                         <th class="px-6 py-4 text-center">Cantidad</th>
                         <th class="px-6 py-4">Auditor</th>
                         <th class="px-6 py-4 text-center">Acciones</th>
@@ -73,6 +74,42 @@
                             </span>
                         </td>
 
+                        <td class="px-6 py-4">
+                            {% if novedad.producto_catalogo and novedad.producto_catalogo.estado == 'ACTIVO' and novedad.producto_catalogo.codigo_barras_activo == novedad.codigo_barras_detectado %}
+                                <div class="font-bold text-emerald-700 text-xs flex items-center gap-1">
+                                    <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                                    Encontrado en Catálogo General
+                                </div>
+                                <div class="text-slate-700 text-xs mt-1">
+                                    {{ novedad.producto_catalogo.descripcion }}
+                                </div>
+                                <div class="text-slate-500 text-[11px] mt-1">
+                                    Referencia: {{ novedad.producto_catalogo.numero_articulo }}
+                                </div>
+                            {% else %}
+                                <div class="rounded-lg border-2 border-rose-300 bg-rose-50 p-3 space-y-2">
+                                    <div class="flex items-center gap-2 text-rose-800 font-black text-xs">
+                                        <i data-lucide="alert-octagon" class="w-5 h-5"></i>
+                                        ¡ALERTA!
+                                    </div>
+
+                                    <p class="text-xs font-bold text-rose-700">
+                                        PRODUCTO NO DISPONIBLE EN EL CATÁLOGO GENERAL
+                                    </p>
+
+                                    <p class="text-xs text-rose-700">
+                                        Código detectado:
+                                        <strong>{{ novedad.codigo_barras_detectado|default:"Sin código" }}</strong>
+                                    </p>
+
+                                    <p class="text-[11px] text-rose-600">
+                                        No está autorizado enlazar, crear ni incorporar este producto al inventario.
+                                        La novedad debe permanecer pendiente de revisión.
+                                    </p>
+                                </div>
+                            {% endif %}
+                        </td>
+
                         <td class="px-6 py-4 text-center">
                             <span class="font-black text-slate-800 text-base">
                                 {{ novedad.cantidad }}
@@ -87,21 +124,22 @@
                         <td class="px-6 py-4">
                             <div class="flex items-center justify-center gap-2">
 
-                                <a href="{% url 'inventario:asociar_novedad' novedad.id %}"
-                                   class="inline-flex items-center justify-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-3 py-1.5 rounded-lg text-xs transition-colors border border-slate-300 shadow-sm whitespace-nowrap">
-                                    <i data-lucide="link" class="w-3.5 h-3.5"></i>
-                                    Enlazar
-                                </a>
-
-                                <a href="{% url 'inventario:crear_desde_novedad' novedad.id %}"
-                                   class="inline-flex items-center justify-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3 py-1.5 rounded-lg text-xs transition-colors shadow-sm whitespace-nowrap">
-                                    <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
-                                    Crear nuevo
-                                </a>
+                                {% if novedad.producto_catalogo and novedad.producto_catalogo.estado == 'ACTIVO' and novedad.producto_catalogo.codigo_barras_activo == novedad.codigo_barras_detectado %}
+                                    <a href="{% url 'inventario:asociar_novedad' novedad.id %}"
+                                       class="inline-flex items-center justify-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-3 py-1.5 rounded-lg text-xs transition-colors border border-slate-300 shadow-sm whitespace-nowrap">
+                                        <i data-lucide="link" class="w-3.5 h-3.5"></i>
+                                        Enlazar
+                                    </a>
+                                {% else %}
+                                    <span class="inline-flex items-center gap-1.5 bg-rose-100 text-rose-800 font-black px-3 py-1.5 rounded-lg text-xs border border-rose-300 cursor-not-allowed">
+                                        <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+                                        Bloqueado
+                                    </span>
+                                {% endif %}
 
                                 <form method="POST"
                                       action="{% url 'inventario:rechazar_novedad' novedad.id %}"
-                                      onsubmit="return confirm('¿Estás seguro de rechazar esta novedad? Se eliminará únicamente la novedad. No se eliminarán productos ni conteos existentes.');">
+                                      onsubmit="return confirm('¿Estás seguro de rechazar esta novedad? La novedad quedará marcada como rechazada y se conservará en el historial. No se eliminarán productos ni conteos existentes.');">
                                     {% csrf_token %}
                                     <button type="submit"
                                             class="inline-flex items-center justify-center gap-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold px-3 py-1.5 rounded-lg text-xs transition-colors border border-rose-200 whitespace-nowrap">
@@ -116,7 +154,7 @@
 
                     {% empty %}
                     <tr>
-                        <td colspan="5" class="px-6 py-16 text-center bg-slate-50/50">
+                        <td colspan="6" class="px-6 py-16 text-center bg-slate-50/50">
                             <div class="w-16 h-16 bg-white rounded-full shadow-sm flex items-center justify-center mx-auto mb-3 text-emerald-500 border border-emerald-200">
                                 <i data-lucide="check-circle-2" class="w-8 h-8"></i>
                             </div>

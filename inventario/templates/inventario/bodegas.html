@@ -1,0 +1,228 @@
+﻿{% extends 'inventario/base.html' %}
+
+{% block title %}Bodegas | Boccherini{% endblock %}
+
+{% block content %}
+
+<div class="max-w-[1400px] w-full mx-auto space-y-5">
+
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+        <div>
+            <h1 class="text-xl font-bold text-slate-900 flex items-center gap-2">
+                <i data-lucide="warehouse" class="w-6 h-6 text-blue-600"></i>
+                Administración de Bodegas
+            </h1>
+            <p class="text-xs text-slate-500 mt-1">
+                Catálogo único de bodegas disponibles para abrir inventarios.
+            </p>
+        </div>
+
+        <a href="{% url 'inventario:bases_productos' %}"
+           class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-4 py-2 rounded-lg text-xs font-bold flex items-center gap-2">
+            <i data-lucide="arrow-left" class="w-4 h-4"></i>
+            Volver a inventarios
+        </a>
+    </div>
+
+    {% if messages %}
+        <div class="space-y-2">
+            {% for message in messages %}
+                <div class="p-4 rounded-xl text-xs font-semibold
+                    {% if message.tags == 'error' %}
+                        bg-rose-50 text-rose-800 border border-rose-200
+                    {% else %}
+                        bg-emerald-50 text-emerald-800 border border-emerald-200
+                    {% endif %}">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    <!-- CREAR BODEGA -->
+    <div class="bg-white border border-slate-200 rounded-xl shadow-sm p-5">
+        <h2 class="text-sm font-bold text-slate-800 mb-1">
+            Registrar nueva bodega
+        </h2>
+        <p class="text-xs text-slate-500 mb-4">
+            Cada bodega se registra una sola vez y conserva su sigla.
+        </p>
+
+        <form method="POST"
+              action="{% url 'inventario:crear_bodega' %}"
+              class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+
+            {% csrf_token %}
+
+            <div class="md:col-span-7">
+                <label for="nombre"
+                       class="block text-xs font-bold text-slate-600 mb-1">
+                    Nombre de la bodega
+                </label>
+                <input type="text"
+                       id="nombre"
+                       name="nombre"
+                       maxlength="150"
+                       required
+                       placeholder="Ej: PUNTO DE VENTA"
+                       class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+            </div>
+
+            <div class="md:col-span-2">
+                <label for="sigla"
+                       class="block text-xs font-bold text-slate-600 mb-1">
+                    Sigla
+                </label>
+                <input type="text"
+                       id="sigla"
+                       name="sigla"
+                       maxlength="20"
+                       required
+                       placeholder="Ej: PVB"
+                       class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm uppercase focus:ring-2 focus:ring-blue-500 focus:outline-none">
+            </div>
+
+            <div class="md:col-span-3">
+                <button type="submit"
+                        class="w-full bg-blue-600 hover:bg-blue-700 text-white rounded-lg px-4 py-2.5 text-xs font-bold flex items-center justify-center gap-2">
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                    Registrar bodega
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- LISTADO -->
+    <div class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+
+        <div class="p-5 border-b border-slate-200 flex items-center justify-between">
+            <div>
+                <h2 class="text-sm font-bold text-slate-800">
+                    Bodegas registradas
+                </h2>
+                <p class="text-xs text-slate-500 mt-1">
+                    {{ bodegas|length }} bodegas en el catálogo.
+                </p>
+            </div>
+            <i data-lucide="warehouse" class="w-5 h-5 text-slate-400"></i>
+        </div>
+
+        {% if bodegas %}
+            <div class="divide-y divide-slate-100">
+
+                {% for bodega in bodegas %}
+                    <div class="p-5 grid grid-cols-1 xl:grid-cols-12 gap-4 items-center">
+
+                        <div class="xl:col-span-3">
+                            <div class="font-bold text-sm text-slate-800">
+                                {{ bodega.nombre }}
+                            </div>
+                            <div class="text-xs text-slate-500 mt-1">
+                                Sigla: <span class="font-bold">{{ bodega.sigla }}</span>
+                            </div>
+                        </div>
+
+                        <div class="xl:col-span-2">
+                            {% if bodega.activa %}
+                                <span class="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-full">
+                                    <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                                    Activa
+                                </span>
+                            {% else %}
+                                <span class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 bg-slate-100 px-3 py-1.5 rounded-full">
+                                    <span class="w-2 h-2 rounded-full bg-slate-400"></span>
+                                    Inactiva
+                                </span>
+                            {% endif %}
+                        </div>
+
+                        <div class="xl:col-span-2 text-xs text-slate-600">
+                            <div>
+                                Inventarios: <strong>{{ bodega.total_inventarios }}</strong>
+                            </div>
+                            <div class="mt-1">
+                                Abiertos: <strong>{{ bodega.inventarios_abiertos }}</strong>
+                            </div>
+                        </div>
+
+                        <div class="xl:col-span-5 flex flex-col sm:flex-row gap-2">
+
+                            <form method="POST"
+                                  action="{% url 'inventario:editar_bodega' bodega.id %}"
+                                  class="flex flex-1 flex-col sm:flex-row gap-2">
+
+                                {% csrf_token %}
+
+                                <input type="text"
+                                       name="nombre"
+                                       value="{{ bodega.nombre }}"
+                                       maxlength="150"
+                                       required
+                                       aria-label="Nombre de la bodega"
+                                       class="min-w-0 flex-1 border border-slate-300 rounded-lg px-3 py-2 text-xs">
+
+                                <input type="text"
+                                       name="sigla"
+                                       value="{{ bodega.sigla }}"
+                                       maxlength="20"
+                                       required
+                                       aria-label="Sigla de la bodega"
+                                       class="w-full sm:w-24 border border-slate-300 rounded-lg px-3 py-2 text-xs uppercase">
+
+                                <button type="submit"
+                                        class="bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg px-3 py-2 text-xs font-bold">
+                                    Guardar
+                                </button>
+                            </form>
+
+                            <form method="POST"
+                                  action="{% url 'inventario:cambiar_estado_bodega' bodega.id %}"
+                                  onsubmit="return confirm('{% if bodega.activa %}¿Desactivar esta bodega? Los inventarios existentes se conservarán.{% else %}¿Reactivar esta bodega?{% endif %}');">
+
+                                {% csrf_token %}
+
+                                <button type="submit"
+                                        class="w-full sm:w-auto rounded-lg px-3 py-2 text-xs font-bold
+                                        {% if bodega.activa %}
+                                            bg-rose-50 hover:bg-rose-100 text-rose-700
+                                        {% else %}
+                                            bg-emerald-50 hover:bg-emerald-100 text-emerald-700
+                                        {% endif %}">
+                                    {% if bodega.activa %}
+                                        Desactivar
+                                    {% else %}
+                                        Reactivar
+                                    {% endif %}
+                                </button>
+                            </form>
+
+                        </div>
+                    </div>
+                {% endfor %}
+
+            </div>
+        {% else %}
+            <div class="p-10 text-center">
+                <i data-lucide="warehouse" class="w-10 h-10 text-slate-300 mx-auto mb-3"></i>
+                <p class="text-sm font-bold text-slate-700">
+                    Todavía no hay bodegas registradas.
+                </p>
+                <p class="text-xs text-slate-500 mt-1">
+                    Registra la primera bodega utilizando el formulario superior.
+                </p>
+            </div>
+        {% endif %}
+
+    </div>
+
+    <div class="bg-amber-50 border border-amber-200 rounded-xl p-4">
+        <p class="text-xs text-amber-900 font-semibold">
+            Importante: las bodegas no se eliminan físicamente. Al desactivarlas,
+            dejan de estar disponibles para nuevos inventarios, pero se conservan
+            sus inventarios abiertos y su historial.
+        </p>
+    </div>
+
+</div>
+
+{% endblock %}
