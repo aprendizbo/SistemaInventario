@@ -16,3 +16,4 @@ tablib==3.9.0
 tzdata==2026.2
 python-dotenv==1.1.1
 pandas==3.0.5
+odfpy==1.4.1

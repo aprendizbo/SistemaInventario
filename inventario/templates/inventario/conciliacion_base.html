@@ -47,7 +47,7 @@
         <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-sm relative overflow-hidden flex flex-col justify-center">
             <div class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Criterio de conciliación</div>
             <div class="text-lg font-black text-blue-700">Última sesión aplicable</div>
-            <p class="text-xs text-slate-500 mt-1">El resultado final corresponde al último conteo físico aplicable o, si no existen conteos posteriores, al stock inicial de la novedad.</p>
+            <p class="text-xs text-slate-500 mt-1">El resultado final corresponde al ultimo conteo fisico aplicable, incluida la sesion de incorporacion de productos por novedad.</p>
             <i data-lucide="git-merge" class="absolute -right-4 -bottom-4 w-20 h-20 text-blue-50"></i>
         </div>
 
@@ -199,13 +199,25 @@
                                                 NOVEDAD
                                             </span>
 
-                                            {% if sesion_info.cantidad is not None %}
-                                                <span class="font-bold text-slate-800">
-                                                    {{ sesion_info.cantidad }}
-                                                </span>
-                                                <span class="text-[10px] text-slate-500">
-                                                    Stock inicial
-                                                </span>
+                                            {% if sesion_info.es_sesion_incorporacion %}
+                                                {% if sesion_info.tiene_registro %}
+                                                    <span class="font-bold text-slate-800">
+                                                        {{ sesion_info.cantidad }}
+                                                    </span>
+                                                    {% if sesion_info.diferencia == 0 %}
+                                                        <span class="text-xs text-emerald-600">Coincide</span>
+                                                    {% elif sesion_info.diferencia > 0 %}
+                                                        <span class="text-xs text-blue-600">
+                                                            +{{ sesion_info.diferencia }}
+                                                        </span>
+                                                    {% else %}
+                                                        <span class="text-xs text-rose-600">
+                                                            {{ sesion_info.diferencia }}
+                                                        </span>
+                                                    {% endif %}
+                                                {% else %}
+                                                    <span class="text-xs text-rose-600">Sin conteo</span>
+                                                {% endif %}
                                             {% endif %}
                                         </div>
 
@@ -304,10 +316,10 @@
                         un conteo explícito de cero (0) es válido y se considera registrado.
                         Los productos incorporados mediante novedades mostrarán "NOVEDAD"
                         en las sesiones anteriores a su incorporación.
-                        En la sesión de origen se mostrará la cantidad detectada como
-                        stock inicial, sin exigir un conteo físico.
-                        Los conteos físicos serán obligatorios únicamente en las sesiones
-                        posteriores. Si falta alguno, aparecerá como "Sin conteo" y
+                        Desde la sesión de incorporación, el producto requiere
+                        conteo físico como cualquier otro producto.
+                        La etiqueta "NOVEDAD" identifica su procedencia.
+                        Si falta algún conteo, aparecerá como "Sin conteo" y
                         bloqueará la conciliación definitiva.
                     </p>
                 </div>
@@ -331,8 +343,8 @@
 
                 <div class="text-xs text-slate-600">
                     La conciliación generará el historial definitivo de esta subbase
-                    utilizando la cantidad de la última sesión aplicable o el stock inicial
-                    de la novedad cuando no existan sesiones posteriores.
+                    utilizando el conteo fisico de la ultima sesion aplicable,
+                    incluida la sesion de incorporacion de productos por novedad.
                     Las demás subbases y la base principal permanecerán sin cambios.
                 </div>
 

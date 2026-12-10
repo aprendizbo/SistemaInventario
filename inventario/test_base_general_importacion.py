@@ -59,7 +59,7 @@ class BaseGeneralImportacionExportacionTests(TestCase):
         self.iniciar_sesion_admin()
 
         archivo = self.archivo_csv(
-            "Referencia,Descripci\u00f3n,C\u00f3digo de barras\n"
+            "referenc\u00eda,descripci\u00f3n,c\u00f3digo de barras\n"
             "REF-001,Producto importado,770888000001\n"
         )
 
@@ -115,7 +115,7 @@ class BaseGeneralImportacionExportacionTests(TestCase):
         self.iniciar_sesion_admin()
 
         archivo = self.archivo_csv(
-            "Referencia,Descripci\u00f3n,C\u00f3digo de barras\n"
+            "referenc\u00eda,descripci\u00f3n,c\u00f3digo de barras\n"
             "REF-ACTUALIZADA,Descripcion actualizada,770888000002\n"
         )
 
@@ -171,7 +171,7 @@ class BaseGeneralImportacionExportacionTests(TestCase):
         self.iniciar_sesion_admin()
 
         archivo = self.archivo_csv(
-            "Referencia,Descripci\u00f3n,C\u00f3digo de barras\n"
+            "referenc\u00eda,descripci\u00f3n,c\u00f3digo de barras\n"
             "REF-001,Producto uno,770888000003\n"
             "REF-002,Producto dos,770888000003\n"
         )
@@ -193,7 +193,7 @@ class BaseGeneralImportacionExportacionTests(TestCase):
         self.iniciar_sesion_admin()
 
         archivo = self.archivo_csv(
-            "Referencia,Descripci\u00f3n,C\u00f3digo de barras\n"
+            "referenc\u00eda,descripci\u00f3n,c\u00f3digo de barras\n"
             "REF-004,Producto con fallo,770888000004\n"
         )
 
@@ -219,7 +219,7 @@ class BaseGeneralImportacionExportacionTests(TestCase):
         self.client.force_login(self.operario)
 
         archivo = self.archivo_csv(
-            "Referencia,Descripci\u00f3n,C\u00f3digo de barras\n"
+            "referenc\u00eda,descripci\u00f3n,c\u00f3digo de barras\n"
             "REF-005,Producto no autorizado,770888000005\n"
         )
 

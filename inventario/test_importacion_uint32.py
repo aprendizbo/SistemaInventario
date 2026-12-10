@@ -93,17 +93,16 @@ class PreparacionFilasImportacionUINT32Tests(SimpleTestCase):
     def test_prepara_fila_con_stock_cero(self):
         df = self.crear_dataframe("0")
 
-        filas, ignoradas, duplicadas = preparar_filas_importacion(df)
+        filas, duplicadas = preparar_filas_importacion(df)
 
         self.assertEqual(len(filas), 1)
         self.assertEqual(filas[0]["stock_teorico"], 0)
-        self.assertEqual(ignoradas, 0)
         self.assertEqual(duplicadas, 0)
 
     def test_prepara_fila_con_stock_maximo(self):
         df = self.crear_dataframe(str(MAX_CANTIDAD))
 
-        filas, ignoradas, duplicadas = preparar_filas_importacion(df)
+        filas, duplicadas = preparar_filas_importacion(df)
 
         self.assertEqual(len(filas), 1)
         self.assertEqual(

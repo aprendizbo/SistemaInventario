@@ -115,108 +115,128 @@ def procesar_escaneo(
 
         except BaseProducto.DoesNotExist:
 
-            # Un código desconocido no puede registrar cero.
-            # No se crea ni se modifica ninguna novedad.
-            if cantidad_ingresada == 0:
+            # Si no coincide el codigo de barras, buscar por referencia.
+            try:
+                base_producto = (
+                    BaseProducto.objects
+                    .select_related('producto')
+                    .get(subbase=subbase, numero_articulo=codigo)
+                )
+
+            except BaseProducto.DoesNotExist:
+                # Solo si tampoco existe la referencia, crear novedad.
+
+                # Un código desconocido no puede registrar cero.
+                # No se crea ni se modifica ninguna novedad.
+                if cantidad_ingresada == 0:
+                    return {
+                        'status': 'error',
+                        'message': (
+                            'No se puede registrar cantidad cero para un '
+                            'código que no pertenece a esta sub-base.'
+                        ),
+                    }, 400
+
+                # Buscar el c?digo en el Cat?logo General.
+                # Solo se consideran productos activos.
+                producto_catalogo = (
+                    Producto.objects
+                    .filter(codigo_barras_activo=codigo)
+                    .first()
+                )
+
+                novedad = (
+                    Novedad.objects
+                    .select_for_update()
+                    .filter(
+                        sesion=sesion,
+                        codigo_barras_detectado=codigo,
+                        motivo='NO_EXISTE',
+                    )
+                    .first()
+                )
+
+                if novedad:
+                    novedad.cantidad = calcular_acumulado_seguro(
+                        novedad.cantidad,
+                        cantidad_ingresada,
+                        nombre='la cantidad de la novedad',
+                    )
+                    novedad.usuario = usuario
+                    novedad.producto_catalogo = producto_catalogo
+                    novedad.save(
+                        update_fields=[
+                            'cantidad',
+                            'usuario',
+                            'producto_catalogo',
+                        ]
+                    )
+
+                else:
+                    novedad = Novedad.objects.create(
+                        sesion=sesion,
+                        codigo_barras_detectado=codigo,
+                        motivo='NO_EXISTE',
+                        usuario=usuario,
+                        cantidad=cantidad_ingresada,
+                        producto_catalogo=producto_catalogo,
+                    )
+
+                LogAuditoria.objects.create(
+                    usuario=usuario,
+                    base_principal_id=base_id,
+                    subbase=subbase,
+                    accion='CREAR',
+                    modelo='Novedad',
+                    objeto_id=str(novedad.id),
+                    descripcion=(
+                        f'Código no registrado [{codigo}] '
+                        f'en sesión "{sesion.nombre}". '
+                        f'Sub-base: {subbase.nombre}. '
+                        f'Cantidad acumulada: {novedad.cantidad}.'
+                    ),
+                    ip_direccion=ip_direccion,
+                )
+
+                return {
+                    'status': 'novedad',
+                    'tipo': (
+                        'encontrado_catalogo'
+                        if producto_catalogo
+                        else 'no_encontrado_catalogo'
+                    ),
+                    'message': (
+                        f'Codigo [{codigo}] no pertenece a esta subbase. '
+                        + (
+                            f'Encontrado en Catalogo General: '
+                            f'{producto_catalogo.descripcion}. '
+                            if producto_catalogo
+                            else 'Tampoco existe en Catalogo General. '
+                        )
+                        + 'Guardado en Novedades.'
+                    ),
+                    'codigo': codigo,
+                    'cantidad': novedad.cantidad,
+                    'producto_catalogo': (
+                        {
+                            'id': producto_catalogo.id,
+                            'descripcion': producto_catalogo.descripcion,
+                            'numero_articulo': producto_catalogo.numero_articulo,
+                            'codigo_barras': producto_catalogo.codigo_barras,
+                        }
+                        if producto_catalogo
+                        else None
+                    ),
+                }, 200
+
+            except BaseProducto.MultipleObjectsReturned:
                 return {
                     'status': 'error',
                     'message': (
-                        'No se puede registrar cantidad cero para un '
-                        'código que no pertenece a esta sub-base.'
+                        f'La referencia [{codigo}] esta duplicada '
+                        'en esta sub-base. No se registro el conteo.'
                     ),
                 }, 400
-
-            # Buscar el c?digo en el Cat?logo General.
-            # Solo se consideran productos activos.
-            producto_catalogo = (
-                Producto.objects
-                .filter(codigo_barras_activo=codigo)
-                .first()
-            )
-
-            novedad = (
-                Novedad.objects
-                .select_for_update()
-                .filter(
-                    sesion=sesion,
-                    codigo_barras_detectado=codigo,
-                    motivo='NO_EXISTE',
-                )
-                .first()
-            )
-
-            if novedad:
-                novedad.cantidad = calcular_acumulado_seguro(
-                    novedad.cantidad,
-                    cantidad_ingresada,
-                    nombre='la cantidad de la novedad',
-                )
-                novedad.usuario = usuario
-                novedad.producto_catalogo = producto_catalogo
-                novedad.save(
-                    update_fields=[
-                        'cantidad',
-                        'usuario',
-                        'producto_catalogo',
-                    ]
-                )
-
-            else:
-                novedad = Novedad.objects.create(
-                    sesion=sesion,
-                    codigo_barras_detectado=codigo,
-                    motivo='NO_EXISTE',
-                    usuario=usuario,
-                    cantidad=cantidad_ingresada,
-                    producto_catalogo=producto_catalogo,
-                )
-
-            LogAuditoria.objects.create(
-                usuario=usuario,
-                base_principal_id=base_id,
-                subbase=subbase,
-                accion='CREAR',
-                modelo='Novedad',
-                objeto_id=str(novedad.id),
-                descripcion=(
-                    f'Código no registrado [{codigo}] '
-                    f'en sesión "{sesion.nombre}". '
-                    f'Sub-base: {subbase.nombre}. '
-                    f'Cantidad acumulada: {novedad.cantidad}.'
-                ),
-                ip_direccion=ip_direccion,
-            )
-
-            return {
-                'status': 'novedad',
-                'tipo': (
-                    'encontrado_catalogo'
-                    if producto_catalogo
-                    else 'no_encontrado_catalogo'
-                ),
-                'message': (
-                    f'Codigo [{codigo}] no pertenece a esta subbase. '
-                    + (
-                        f'Encontrado en Catalogo General: '
-                        f'{producto_catalogo.descripcion}. '
-                        if producto_catalogo
-                        else 'Tampoco existe en Catalogo General. '
-                    )
-                    + 'Guardado en Novedades.'
-                ),
-                'codigo': codigo,
-                'cantidad': novedad.cantidad,
-                'producto_catalogo': (
-                    {
-                        'id': producto_catalogo.id,
-                        'descripcion': producto_catalogo.descripcion,
-                        'numero_articulo': producto_catalogo.numero_articulo,
-                        'codigo_barras': producto_catalogo.codigo_barras,
-                    }
-                    if producto_catalogo
-                    else None
-                ),
-            }, 200
 
         except BaseProducto.MultipleObjectsReturned:
             return {

@@ -1,0 +1,319 @@
+
+{% extends 'inventario/base.html' %}
+
+{% block title %}Visualizar inventario | Boccherini{% endblock %}
+
+{% block content %}
+<div class="max-w-[1600px] w-full mx-auto space-y-5">
+
+    <!-- CABECERA -->
+    <div class="bg-white border border-slate-200 rounded-xl shadow-sm p-5">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+
+            <div>
+                <div class="flex items-center gap-2 text-blue-700">
+                    <i data-lucide="clipboard-list" class="w-6 h-6"></i>
+                    <span class="text-xs font-bold uppercase tracking-wider">
+                        Visor de inventario
+                    </span>
+                </div>
+
+                <h1 class="text-2xl font-black text-slate-900 mt-2">
+                    {{ subbase.nombre }}
+                </h1>
+
+                <p class="text-sm text-slate-500 mt-1">
+                    Base principal: {{ base.nombre }}
+                </p>
+            </div>
+
+            <a href="{% url 'inventario:bases_productos' %}"
+               class="inline-flex items-center justify-center gap-2 bg-slate-800 hover:bg-slate-900 text-white px-4 py-2.5 rounded-lg text-xs font-bold">
+                <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                Volver a administración
+            </a>
+
+        </div>
+    </div>
+
+    <!-- INDICADORES -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+
+        <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+            <p class="text-[11px] uppercase font-bold tracking-wider text-slate-500">
+                Productos
+            </p>
+            <p class="text-2xl font-black text-slate-900 mt-1">
+                {{ total_productos }}
+            </p>
+        </div>
+
+        <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+            <p class="text-[11px] uppercase font-bold tracking-wider text-slate-500">
+                Sesiones registradas
+            </p>
+            <p class="text-2xl font-black text-slate-900 mt-1">
+                {{ total_sesiones }}
+            </p>
+        </div>
+
+        <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+            <p class="text-[11px] uppercase font-bold tracking-wider text-slate-500">
+                Stock inicial total
+            </p>
+            <p class="text-2xl font-black text-slate-900 mt-1">
+                {{ total_stock }}
+            </p>
+        </div>
+
+        <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+            <p class="text-[11px] uppercase font-bold tracking-wider text-slate-500">
+                Valor del stock inicial
+            </p>
+            <p class="text-xl font-black text-emerald-700 mt-1">
+                ${{ total_valorizado|floatformat:2 }}
+            </p>
+        </div>
+
+    </div>
+
+    <!-- EXPLICACIÓN -->
+    <div class="bg-blue-50 border border-blue-100 rounded-xl p-4">
+        <h2 class="text-sm font-bold text-blue-900">
+            Cómo interpretar los conteos
+        </h2>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mt-3 text-xs">
+
+            <div class="bg-white rounded-lg p-3 border border-blue-100">
+                <span class="font-bold text-blue-800">No existía</span>
+                <p class="text-slate-600 mt-1">
+                    El producto todavía no estaba incorporado en esa sesión.
+                </p>
+            </div>
+
+            <div class="bg-white rounded-lg p-3 border border-blue-100">
+                <span class="font-bold text-emerald-700">Incorporado</span>
+                <p class="text-slate-600 mt-1">
+                    El producto ingresó al inventario mediante una novedad en esa sesión. No representa un conteo físico.
+                </p>
+            </div>
+
+            <div class="bg-white rounded-lg p-3 border border-blue-100">
+                <span class="font-bold text-amber-700">Sin contar</span>
+                <p class="text-slate-600 mt-1">
+                    El producto ya existía, pero no tiene un registro de conteo en esa sesión.
+                </p>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- MATRIZ DE INVENTARIO -->
+    <div class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+
+        <div class="bg-[#0A192F] text-white px-5 py-4">
+            <h2 class="text-sm font-bold uppercase tracking-wider">
+                Existencias y conteos por sesión
+            </h2>
+            <p class="text-xs text-slate-400 mt-1">
+                Cada sesión conserva su propio resultado. Las diferencias se calculan frente al stock inicial.
+            </p>
+        </div>
+
+        {% if filas %}
+
+        <div class="overflow-x-auto">
+            <table class="min-w-full text-xs text-left text-slate-700">
+
+                <thead class="bg-slate-100">
+
+                    <tr class="text-[10px] uppercase tracking-wider text-slate-600">
+
+                        <th rowspan="2" class="px-3 py-3 border-b border-r border-slate-200">
+                            Referencia
+                        </th>
+
+                        <th rowspan="2" class="px-3 py-3 border-b border-r border-slate-200 min-w-[230px]">
+                            Descripción
+                        </th>
+
+                        <th rowspan="2" class="px-3 py-3 border-b border-r border-slate-200">
+                            Código de barras
+                        </th>
+
+                        <th rowspan="2" class="px-3 py-3 border-b border-r border-slate-200 text-right">
+                            Stock inicial
+                        </th>
+
+                        <th rowspan="2" class="px-3 py-3 border-b border-r border-slate-200 text-right">
+                            Costo unitario
+                        </th>
+
+                        <th rowspan="2" class="px-3 py-3 border-b border-r border-slate-200 text-right">
+                            Valor inicial
+                        </th>
+
+                        {% for sesion in sesiones %}
+                        <th colspan="2"
+                            class="px-3 py-3 text-center border-b border-r border-slate-200 min-w-[190px]">
+
+                            <div class="font-black text-slate-800">
+                                {{ sesion.nombre }}
+                            </div>
+
+                            <div class="mt-1 normal-case tracking-normal text-[9px]">
+                                {{ sesion.fecha_inicio|date:"d/m/Y H:i" }}
+                            </div>
+
+                            {% if sesion.estado == 'ABIERTA' %}
+                                <span class="inline-block mt-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                                    ABIERTA
+                                </span>
+                            {% else %}
+                                <span class="inline-block mt-1 px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">
+                                    CERRADA
+                                </span>
+                            {% endif %}
+
+                        </th>
+                        {% endfor %}
+
+                    </tr>
+
+                    <tr class="text-[9px] uppercase font-bold text-slate-500">
+
+                        {% for sesion in sesiones %}
+                            <th class="px-2 py-2 border-b border-r border-slate-200 text-center">
+                                Cantidad
+                            </th>
+                            <th class="px-2 py-2 border-b border-r border-slate-200 text-center">
+                                Diferencia
+                            </th>
+                        {% endfor %}
+
+                    </tr>
+
+                </thead>
+
+                <tbody class="divide-y divide-slate-100">
+
+                    {% for fila in filas %}
+
+                    <tr class="hover:bg-blue-50/40 transition">
+
+                        <td class="px-3 py-3 font-bold text-slate-800 whitespace-nowrap">
+                            {{ fila.producto.numero_articulo|default:"—" }}
+                        </td>
+
+                        <td class="px-3 py-3 min-w-[230px]">
+                            <div class="font-semibold text-slate-800">
+                                {{ fila.producto.descripcion }}
+                            </div>
+
+                            {% if fila.producto.sesion_incorporacion_id %}
+                                <div class="text-[10px] text-blue-600 mt-1">
+                                    Incorporado durante el inventario
+                                </div>
+                            {% else %}
+                                <div class="text-[10px] text-slate-400 mt-1">
+                                    Producto de importación inicial
+                                </div>
+                            {% endif %}
+                        </td>
+
+                        <td class="px-3 py-3 font-mono text-[10px] whitespace-nowrap">
+                            {{ fila.producto.codigo_barras }}
+                        </td>
+
+                        <td class="px-3 py-3 text-right font-bold text-slate-900">
+                            {{ fila.stock }}
+                        </td>
+
+                        <td class="px-3 py-3 text-right whitespace-nowrap">
+                            ${{ fila.costo|floatformat:2 }}
+                        </td>
+
+                        <td class="px-3 py-3 text-right font-bold text-slate-800 whitespace-nowrap">
+                            ${{ fila.valorizado|floatformat:2 }}
+                        </td>
+
+                        {% for celda in fila.conteos %}
+
+                            {% if celda.tipo == 'CONTEO' %}
+
+                                <td class="px-3 py-3 text-center font-black text-blue-800 bg-blue-50/40">
+                                    {{ celda.cantidad }}
+                                </td>
+
+                                <td class="px-3 py-3 text-center font-bold
+                                    {% if celda.diferencia < 0 %}
+                                        text-rose-700
+                                    {% elif celda.diferencia > 0 %}
+                                        text-emerald-700
+                                    {% else %}
+                                        text-slate-500
+                                    {% endif %}">
+
+                                    {% if celda.diferencia > 0 %}+{% endif %}
+                                    {{ celda.diferencia }}
+
+                                </td>
+
+                            {% elif celda.tipo == 'NO_EXISTIA' %}
+
+                                <td colspan="2"
+                                    class="px-3 py-3 text-center text-slate-400 italic bg-slate-50">
+                                    No existía
+                                </td>
+
+                            {% elif celda.tipo == 'INCORPORADO' %}
+
+                                <td colspan="2"
+                                    class="px-3 py-3 text-center text-emerald-700 font-bold bg-emerald-50">
+                                    Incorporado
+                                </td>
+
+                            {% else %}
+
+                                <td colspan="2"
+                                    class="px-3 py-3 text-center text-amber-700 bg-amber-50/50">
+                                    Sin contar
+                                </td>
+
+                            {% endif %}
+
+                        {% endfor %}
+
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+        </div>
+
+        {% else %}
+
+        <div class="p-12 text-center">
+            <i data-lucide="package-open" class="w-10 h-10 mx-auto text-slate-300 mb-3"></i>
+            <h3 class="text-base font-bold text-slate-800">
+                No hay productos registrados
+            </h3>
+            <p class="text-xs text-slate-500 mt-2">
+                Esta subbase todavía no tiene productos asociados para visualizar.
+            </p>
+        </div>
+
+        {% endif %}
+
+    </div>
+
+    <div class="text-[11px] text-slate-500">
+        La diferencia corresponde a cantidad contada menos stock inicial.
+        Los datos mostrados son de consulta y no modifican los registros originales.
+    </div>
+
+</div>
+{% endblock %}

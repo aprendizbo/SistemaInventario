@@ -123,12 +123,12 @@ class BaseProductoForm(forms.ModelForm):
         _configurar_limite_stock(self)
 
     def clean_codigo_barras(self):
-        codigo = self.cleaned_data.get('codigo_barras', '').strip()
+        codigo = (
+            self.cleaned_data.get('codigo_barras') or ''
+        ).strip()
 
         if not codigo:
-            raise forms.ValidationError(
-                'El código de barras es obligatorio.'
-            )
+            return None
 
         if self.subbase is None:
             raise forms.ValidationError(
@@ -145,7 +145,7 @@ class BaseProductoForm(forms.ModelForm):
 
         if asociaciones.exists():
             raise forms.ValidationError(
-                'Este código de barras ya existe en esta subbase.'
+                'Este c\u00f3digo de barras ya existe en esta subbase.'
             )
 
         if not Producto.objects.filter(
@@ -153,7 +153,7 @@ class BaseProductoForm(forms.ModelForm):
             estado='ACTIVO',
         ).exists():
             raise forms.ValidationError(
-                'Este código no existe en la Base General de Productos '
+                'Este c\u00f3digo no existe en la Base General de Productos '
                 'o se encuentra archivado. Solicite su registro al administrador.'
             )
 

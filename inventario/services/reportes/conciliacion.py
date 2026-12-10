@@ -21,17 +21,18 @@ class ConciliacionError(Exception):
 
 def construir_conciliacion_base(subbase):
     """
-    Construye la conciliación cronológica de una subbase.
+    Construye la conciliacion cronologica de una subbase.
 
     Productos importados:
         Su stock inicial corresponde al valor registrado en el Excel.
-        Todas las sesiones requieren conteo físico.
+        Todas las sesiones requieren conteo fisico.
 
     Productos incorporados por novedad:
-        Antes de la sesión de origen: NOVEDAD, sin cantidad.
-        En la sesión de origen: NOVEDAD con su cantidad inicial.
-        En las sesiones posteriores: requieren conteo físico.
-        La diferencia siempre es conteo físico - stock inicial.
+        Antes de la sesion de origen: NOVEDAD, sin cantidad.
+        En la sesion de origen: NOVEDAD con stock inicial y diferencia cero,
+        sin crear un conteo fisico.
+        En las sesiones posteriores: requieren conteo fisico.
+        La diferencia posterior es conteo fisico menos stock inicial.
     """
 
     sesiones = list(
@@ -100,21 +101,26 @@ def construir_conciliacion_base(subbase):
                     'cantidad': None,
                     'diferencia': None,
                     'tiene_registro': False,
-                    'estado': 'NOVEDAD',
-                })
-                continue
-
-            if es_incorporado_por_novedad and indice == indice_incorporacion:
-                sesiones_info.append({
-                    'sesion': sesion,
-                    'cantidad': base_producto.stock_teorico,
-                    'diferencia': 0,
-                    'tiene_registro': False,
+                    'es_sesion_incorporacion': False,
                     'estado': 'NOVEDAD',
                 })
                 continue
 
             sesiones_aplicables.append(sesion)
+
+            if (
+                es_incorporado_por_novedad
+                and indice == indice_incorporacion
+            ):
+                sesiones_info.append({
+                    'sesion': sesion,
+                    'cantidad': base_producto.stock_teorico,
+                    'diferencia': 0,
+                    'tiene_registro': False,
+                    'es_sesion_incorporacion': True,
+                    'estado': 'NOVEDAD',
+                })
+                continue
 
             # No usar "if cantidad": cero es un conteo válido.
             tiene_registro = sesion.id in conteos_producto
@@ -136,28 +142,42 @@ def construir_conciliacion_base(subbase):
                 'cantidad': cantidad,
                 'diferencia': diferencia,
                 'tiene_registro': tiene_registro,
-                'estado': 'CONTADO' if tiene_registro else 'PENDIENTE',
+                'es_sesion_incorporacion': (
+                    es_incorporado_por_novedad
+                    and indice == indice_incorporacion
+                ),
+                'estado': (
+                    'NOVEDAD'
+                    if (
+                        es_incorporado_por_novedad
+                        and indice == indice_incorporacion
+                    )
+                    else 'CONTADO' if tiene_registro else 'PENDIENTE'
+                ),
             })
 
             if not tiene_registro:
                 sesiones_pendientes.append(sesion)
 
-        # La última sesión aplicable determina el resultado definitivo.
-        # Si un producto fue incorporado por novedad en la última sesión
-        # y no hay sesiones posteriores, su cantidad final es el stock
-        # inicial proveniente de la novedad.
+        # La ultima sesion aplicable determina el resultado definitivo.
+        # Los productos incorporados por novedad requieren conteo fisico
+        # desde su sesion de incorporacion, sin usar stock teorico como
+        # sustituto de un conteo faltante.
         cantidad_final = None
         sesion_final = None
 
         if sesiones_aplicables:
             ultima_sesion = sesiones_aplicables[-1]
 
-            if ultima_sesion.id in conteos_producto:
+            if (
+                es_incorporado_por_novedad
+                and ultima_sesion.id == base_producto.sesion_incorporacion_id
+            ):
+                cantidad_final = base_producto.stock_teorico
+                sesion_final = ultima_sesion
+            elif ultima_sesion.id in conteos_producto:
                 cantidad_final = conteos_producto[ultima_sesion.id]
                 sesion_final = ultima_sesion
-        elif es_incorporado_por_novedad:
-            cantidad_final = base_producto.stock_teorico
-            sesion_final = sesiones[indice_incorporacion]
 
         diferencia_sistema = (
             cantidad_final - base_producto.stock_teorico
@@ -194,10 +214,12 @@ def aplicar_conciliacion_subbase(
     ip_direccion,
 ):
     """
-    Aplica la conciliación, crea el historial y cierra la subbase
-    dentro de una única transacción. Si todas las subbases de la
-    base principal quedan cerradas y conciliadas, cierra también
-    la base principal automáticamente.
+    Aplica la conciliación, crea el historial y cierra únicamente
+    la subbase seleccionada dentro de una única transacción.
+
+    La base principal permanece activa y solo se cierra mediante
+    la acción explícita de finalizar inventario, cuando todas sus
+    subbases estén cerradas y conciliadas.
 
     La cantidad histórica corresponde al conteo de la última sesión
     cronológica. No se modifica el catálogo maestro.
@@ -307,8 +329,8 @@ def aplicar_conciliacion_subbase(
                 'No se puede conciliar: cada producto debe tener '
                 'un conteo físico en todas las sesiones que le '
                 'corresponden. La sesión de origen de un producto '
-                'incorporado por novedad utiliza la cantidad de esa '
-                'novedad como stock inicial, sin exigir un conteo físico. '
+                'incorporado por novedad utiliza el stock inicial '
+                'no exige un conteo físico. '
                 f'Códigos pendientes: {ejemplos}.'
             )
 
@@ -365,42 +387,6 @@ def aplicar_conciliacion_subbase(
                 'cerrado_por',
             ]
         )
-
-        # Cerrar la base principal solamente cuando todas
-        # sus subbases estén cerradas y conciliadas.
-        subbases_pendientes = SubBaseInventario.objects.filter(
-            base_principal=base_principal,
-        ).exclude(
-            estado='CERRADA',
-            conciliacion_aplicada=True,
-        ).exists()
-
-        if not subbases_pendientes:
-            base_principal.estado = 'CERRADA'
-            base_principal.fecha_cierre = ahora
-            base_principal.cerrado_por = usuario
-
-            base_principal.save(
-                update_fields=[
-                    'estado',
-                    'fecha_cierre',
-                    'cerrado_por',
-                ]
-            )
-
-            LogAuditoria.objects.create(
-                usuario=usuario,
-                base_principal=base_principal,
-                accion='MODIFICAR',
-                modelo='BaseInventario',
-                objeto_id=str(base_principal.pk),
-                descripcion=(
-                    f'Se cerró automáticamente la base principal '
-                    f'"{base_principal.nombre}" porque todas sus '
-                    'subbases quedaron cerradas y conciliadas.'
-                ),
-                ip_direccion=ip_direccion,
-            )
 
         LogAuditoria.objects.create(
             usuario=usuario,

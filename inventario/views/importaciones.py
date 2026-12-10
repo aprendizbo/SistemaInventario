@@ -90,14 +90,11 @@ def importar_productos(request):
         if df.empty:
             raise ValueError('El archivo está vacío.')
 
-        filas, filas_ignoradas, filas_duplicadas = (
-            preparar_filas_importacion(df)
-        )
+        filas, filas_duplicadas = preparar_filas_importacion(df)
 
         logger.info(
-            "Archivo preparado. Válidas=%s, ignoradas=%s, duplicadas=%s",
+            "Archivo preparado. V?lidas=%s, duplicadas=%s",
             len(filas),
-            filas_ignoradas,
             filas_duplicadas,
         )
 
@@ -110,7 +107,6 @@ def importar_productos(request):
             request=request,
             subbase=subbase,
             filas=filas,
-            filas_ignoradas=filas_ignoradas,
             filas_duplicadas=filas_duplicadas,
             nombre_archivo=archivo.name,
             registrar_auditoria=registrar_auditoria,
@@ -127,20 +123,14 @@ def importar_productos(request):
             (
                 f'Importación correcta. '
                 f'{total} productos asociados a la subbase. '
-                'Todos los códigos fueron validados contra la Base General.'
+                'Las referencias y los códigos de barras suministrados fueron validados contra la Base General.'
             )
         )
-
-        if filas_ignoradas:
-            messages.warning(
-                request,
-                f'Se ignoraron {filas_ignoradas} filas sin código de barras.'
-            )
 
         if filas_duplicadas:
             messages.warning(
                 request,
-                f'Se ignoraron {filas_duplicadas} códigos duplicados '
+                f'Se ignoraron {filas_duplicadas} productos duplicados '
                 'dentro del archivo.'
             )
 

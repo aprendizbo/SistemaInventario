@@ -44,6 +44,13 @@ def cerrar_base_inventario(request, base_id):
                 pk=base_id,
             )
 
+            # Solo el propietario o un superusuario puede cerrar la base.
+            if (
+                base.creado_por_id != request.user.pk
+                and not request.user.is_superuser
+            ):
+                raise Http404
+
             # 2. Comprobar que la base todavía está activa.
             if (
                 base.estado != 'ACTIVA'

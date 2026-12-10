@@ -42,6 +42,12 @@ class Novedad(models.Model):
         null=True,
     )
 
+    numero_articulo_detectado = models.CharField(
+        max_length=100,
+        blank=True,
+        null=True,
+    )
+
     descripcion_manual = models.CharField(
         max_length=255,
         blank=True,
@@ -98,6 +104,6 @@ class Novedad(models.Model):
     def __str__(self):
         return (
             f"Novedad: {self.get_motivo_display()} "
-            f"- Cód: {self.codigo_barras_detectado} "
+            f"- Identificador: {self.codigo_barras_detectado or self.numero_articulo_detectado or chr(45)} "
             f"- Estado: {self.get_estado_display()}"
         )

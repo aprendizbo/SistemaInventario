@@ -1,4 +1,3 @@
-import csv
 import logging
 
 from django.contrib import messages
@@ -16,7 +15,7 @@ from ..models import (
 )
 from ..utils import bases_accesibles
 from .bases import get_client_ip
-from ..services.reportes.exportaciones import generar_excel_base
+from ..services.reportes.exportaciones import generar_excel_base, generar_excel_diario
 
 logger = logging.getLogger(__name__)
 
@@ -24,19 +23,22 @@ logger = logging.getLogger(__name__)
 # ============================================================
 # EXPORTAR CONTEO DE UNA SESIÓN (CSV)
 # ============================================================
+# ============================================================
+# EXPORTAR EXCEL DIARIO DE UNA SESI?N
+# ============================================================
 @login_required
-def exportar_conteo_csv(request, sesion_id):
+def exportar_excel_diario(request, sesion_id):
     if not request.user.is_staff:
         messages.error(
             request,
             "No tiene permisos para exportar conteos. "
-            "Esta función está disponible únicamente para Administrador / TI."
+            "Esta funci?n est? disponible ?nicamente para Administrador / TI."
         )
         return redirect('inventario:bases_productos')
 
     sesion = get_object_or_404(
         SesionInventario.objects.select_related(
-            'subbase__base_principal',
+            'subbase__base_principal__bodega',
             'creado_por',
         ),
         id=sesion_id,
@@ -45,65 +47,18 @@ def exportar_conteo_csv(request, sesion_id):
     subbase = sesion.subbase
     base_principal = subbase.base_principal
 
+    contenido_excel = generar_excel_diario(sesion)
+
     response = HttpResponse(
-        content_type='text/csv; charset=utf-8-sig'
+        contenido_excel,
+        content_type=(
+            'application/vnd.openxmlformats-officedocument.'
+            'spreadsheetml.sheet'
+        ),
     )
     response['Content-Disposition'] = (
-        f'attachment; filename="sesion_{sesion.id}_conteo.csv"'
+        f'attachment; filename="excel_diario_sesion_{sesion.id}.xlsx"'
     )
-
-    writer = csv.writer(response, delimiter=';')
-
-    writer.writerow([
-        'ID Sesion',
-        'Nombre Sesion',
-        'Base Principal',
-        'Subbase',
-        'Estado Sesion',
-        'Usuario',
-        'Codigo de Barras',
-        'Descripcion',
-        'Stock Sistema',
-        'Cantidad Contada',
-        'Diferencia',
-        'Fecha Conteo'
-    ])
-
-    conteos = (
-        ConteoDetalle.objects
-        .filter(sesion=sesion)
-        .select_related('base_producto', 'usuario')
-        .order_by('base_producto__descripcion')
-    )
-
-    for item in conteos:
-        base_producto = item.base_producto
-
-        if base_producto:
-            stock_sistema = base_producto.stock_teorico
-            codigo_barras = base_producto.codigo_barras
-            descripcion = base_producto.descripcion
-            diferencia = item.cantidad - base_producto.stock_teorico
-        else:
-            stock_sistema = ''
-            codigo_barras = ''
-            descripcion = 'Producto no encontrado'
-            diferencia = ''
-
-        writer.writerow([
-            sesion.id,
-            sesion.nombre,
-            base_principal.nombre if base_principal else '',
-            subbase.nombre if subbase else '',
-            sesion.get_estado_display(),
-            item.usuario.username if item.usuario else '—',
-            codigo_barras,
-            descripcion,
-            stock_sistema,
-            item.cantidad,
-            diferencia,
-            item.fecha_conteo.strftime('%Y-%m-%d %H:%M:%S') if item.fecha_conteo else ''
-        ])
 
     LogAuditoria.objects.create(
         usuario=request.user,
@@ -112,16 +67,17 @@ def exportar_conteo_csv(request, sesion_id):
         accion='EXPORTAR',
         modelo='ConteoDetalle',
         objeto_id=str(sesion.id),
-        descripcion=f'Exportación CSV del conteo de la sesión "{sesion.nombre}".',
-        ip_direccion=get_client_ip(request)
+        descripcion=(
+            f'Exportaci?n Excel diario de la sesi?n "{sesion.nombre}".'
+        ),
+        ip_direccion=get_client_ip(request),
     )
 
     return response
 
 
 # ============================================================
-# EXPORTACIÓN EXCEL COMPLETA DE UNA BASE PRINCIPAL
-# ============================================================
+
 @login_required
 def seleccionar_base_exportar(request):
     if not request.user.is_staff:
@@ -234,6 +190,7 @@ def exportar_base_excel_historial(request, base_id):
 
     subbases_pendientes = subbases.exclude(
         estado='CERRADA',
+        fecha_cierre__isnull=False,
         conciliacion_aplicada=True,
     ).exists()
 

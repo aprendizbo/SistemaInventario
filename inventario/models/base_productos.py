@@ -40,6 +40,8 @@ class BaseProducto(models.Model):
 
     codigo_barras = models.CharField(
         max_length=100,
+        null=True,
+        blank=True,
     )
 
     numero_articulo = models.CharField(

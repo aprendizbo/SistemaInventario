@@ -92,22 +92,58 @@ def editar_producto(request, producto_id):
 
                     datos = form.cleaned_data
 
-                    # Solo se permite asociar un producto maestro activo.
-                    producto_maestro = (
-                        Producto.objects
-                        .select_for_update()
-                        .filter(
-                            codigo_barras=datos['codigo_barras'],
-                            estado='ACTIVO',
+                    # Conservar el producto maestro cuando se deja
+                    # vacio el codigo de barras de la asociacion.
+                    codigo = datos['codigo_barras']
+
+                    if codigo:
+                        producto_maestro = (
+                            Producto.objects
+                            .select_for_update()
+                            .filter(
+                                codigo_barras=codigo,
+                                estado='ACTIVO',
+                            )
+                            .first()
                         )
-                        .first()
-                    )
+                    else:
+                        producto_maestro = (
+                            Producto.objects
+                            .select_for_update()
+                            .filter(
+                                pk=asociacion_bloqueada.producto_id,
+                                estado='ACTIVO',
+                            )
+                            .first()
+                        )
 
                     if producto_maestro is None:
                         raise ValueError(
-                            'El código indicado no existe en la Base General '
-                            'o está archivado. No se puede modificar la asociación.'
+                            'El producto no existe en la Base General '
+                            'o esta archivado. No se puede modificar la asociacion.'
                         )
+
+                    # La unicidad por bodega se valida solamente
+                    # cuando se proporciona un codigo real.
+                    if codigo:
+                        codigo_en_otra_subbase = (
+                            BaseProducto.objects
+                            .filter(
+                                subbase__base_principal=base_bloqueada,
+                                codigo_barras=codigo,
+                            )
+                            .exclude(
+                                pk=asociacion_bloqueada.pk
+                            )
+                            .exists()
+                        )
+
+                        if codigo_en_otra_subbase:
+                            raise ValueError(
+                                'Ese codigo de barras ya esta registrado '
+                                'en otra subbase de esta misma bodega. '
+                                'No se puede cruzar entre subbases.'
+                            )
 
                     asociacion_bloqueada.producto = producto_maestro
                     asociacion_bloqueada.codigo_barras = datos['codigo_barras']

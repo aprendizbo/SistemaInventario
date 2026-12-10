@@ -653,3 +653,289 @@ def generar_excel_base(base):
     wb.save(buffer)
 
     return buffer.getvalue()
+
+
+def generar_excel_diario(sesion):
+    """
+    Genera el reporte individual de una sesion usando la plantilla
+    corporativa original PLANTILLA_CONTEO_EJEMPLO.xlsx.
+    """
+
+    from copy import copy
+    from pathlib import Path
+
+    from django.utils import timezone
+    from openpyxl import load_workbook
+    from openpyxl.drawing.image import Image as ExcelImage
+    from openpyxl.utils.cell import range_boundaries
+
+    ruta_plantilla = (
+        Path(__file__).resolve().parents[2]
+        / "plantillas"
+        / "PLANTILLA_CONTEO_EJEMPLO.xlsx"
+    )
+
+    if not ruta_plantilla.is_file():
+        raise FileNotFoundError(
+            f"No se encontro la plantilla oficial: {ruta_plantilla}"
+        )
+
+    subbase = sesion.subbase
+    base = subbase.base_principal
+    bodega = base.bodega
+
+    # Solo se incluyen los registros de la sesion solicitada.
+    conteos = list(
+        ConteoDetalle.objects
+        .filter(
+            sesion=sesion,
+            base_producto__subbase=subbase,
+        )
+        .select_related("base_producto", "usuario")
+        .order_by(
+            "base_producto__descripcion",
+            "base_producto__numero_articulo",
+            "id",
+        )
+    )
+
+    wb = load_workbook(ruta_plantilla)
+    hoja = wb.active
+
+    # Sustituir la imagen de la plantilla por el logo azul oficial.
+    ruta_logo = (
+        Path(__file__).resolve().parents[2]
+        / "plantillas"
+        / "logo_boccherini.png"
+    )
+
+    if not ruta_logo.is_file():
+        wb.close()
+        raise FileNotFoundError(
+            f"No se encontro el logo oficial: {ruta_logo}"
+        )
+
+    if hoja._images:
+        imagen_original = hoja._images[0]
+        ancla_logo = copy(imagen_original.anchor)
+        ancho_logo = imagen_original.width
+        alto_logo = imagen_original.height
+    else:
+        ancla_logo = "A2"
+        ancho_logo = 218
+        alto_logo = 69
+
+    hoja._images.clear()
+    logo = ExcelImage(str(ruta_logo))
+    logo.width = ancho_logo
+    logo.height = alto_logo
+    logo.anchor = ancla_logo
+    hoja.add_image(logo)
+
+    # Convertir fechas a la zona horaria local del proyecto.
+    def fecha_local(fecha):
+        if not fecha:
+            return None
+
+        if timezone.is_aware(fecha):
+            return timezone.localtime(fecha)
+
+        return fecha
+
+    inicio = fecha_local(sesion.fecha_inicio)
+    fin = fecha_local(sesion.fecha_fin)
+
+    # Identificacion de la sesion.
+    nombre_area = bodega.nombre if bodega else base.nombre
+
+    nombre_bodega = (
+        f"{bodega.nombre} ({bodega.sigla})"
+        if bodega
+        else base.nombre
+    )
+
+    hoja["B6"] = inicio.strftime("%d/%m/%Y") if inicio else ""
+    hoja["D6"] = inicio.strftime("%H:%M") if inicio else ""
+    hoja["G6"] = nombre_area
+    hoja["B7"] = nombre_bodega
+    hoja["D7"] = fin.strftime("%H:%M") if fin else ""
+    hoja["G7"] = sesion.nombre
+
+    # Responsables reales de los conteos de esta sesion.
+    conteos_responsables = (
+        ConteoDetalle.objects
+        .filter(
+            sesion=sesion,
+            base_producto__subbase=subbase,
+        )
+        .select_related("usuario")
+        .order_by("-fecha_conteo", "-id")
+    )
+
+    responsables = []
+    usuarios_incluidos = set()
+
+    for conteo in conteos_responsables:
+        if conteo.usuario_id in usuarios_incluidos:
+            continue
+
+        usuarios_incluidos.add(conteo.usuario_id)
+        usuario = conteo.usuario
+
+        obtener_nombre = getattr(usuario, "get_full_name", None)
+        nombre_usuario = (
+            obtener_nombre().strip()
+            if callable(obtener_nombre)
+            else ""
+        )
+
+        if not nombre_usuario:
+            nombre_usuario = (
+                getattr(usuario, "username", "")
+                or str(usuario)
+            )
+
+        responsables.append(nombre_usuario)
+
+    hoja["B8"] = (
+        " / ".join(responsables)
+        if responsables
+        else "No registrado"
+    )
+
+    # La plantilla dispone originalmente de 12 filas de productos:
+    # 11 a 22. Las filas adicionales se insertan antes de los totales.
+    capacidad_original = 12
+    filas_extra = max(0, len(conteos) - capacidad_original)
+
+    if filas_extra:
+        # Guardar las combinaciones que deben desplazarse.
+        combinaciones = []
+
+        for rango in list(hoja.merged_cells.ranges):
+            min_col, min_row, max_col, max_row = (
+                range_boundaries(str(rango))
+            )
+
+            if min_row >= 23:
+                combinaciones.append(
+                    (min_col, min_row, max_col, max_row)
+                )
+                hoja.unmerge_cells(str(rango))
+
+        # Guardar dimensiones de filas desde los totales en adelante.
+        dimensiones = {
+            indice: copy(dimension)
+            for indice, dimension in hoja.row_dimensions.items()
+            if indice >= 23
+        }
+
+        hoja.insert_rows(23, filas_extra)
+
+        # Reubicar alturas y dimensiones originales.
+        for indice in list(hoja.row_dimensions):
+            if indice >= 23:
+                del hoja.row_dimensions[indice]
+
+        for indice, dimension in dimensiones.items():
+            nuevo_indice = indice + filas_extra
+            dimension.index = nuevo_indice
+            hoja.row_dimensions[nuevo_indice] = dimension
+
+        # Dar a las filas nuevas el formato de una fila de detalle.
+        for fila in range(23, 23 + filas_extra):
+            for columna in range(1, 10):
+                origen = hoja.cell(22, columna)
+                destino = hoja.cell(fila, columna)
+
+                if origen.has_style:
+                    destino._style = copy(origen._style)
+
+                if origen.number_format:
+                    destino.number_format = origen.number_format
+
+            altura = hoja.row_dimensions[22].height
+            if altura is not None:
+                hoja.row_dimensions[fila].height = altura
+
+        # Restaurar las combinaciones desplazadas.
+        for min_col, min_row, max_col, max_row in combinaciones:
+            hoja.merge_cells(
+                start_row=min_row + filas_extra,
+                start_column=min_col,
+                end_row=max_row + filas_extra,
+                end_column=max_col,
+            )
+
+    fila_inicio = 11
+    fila_totales = 23 + filas_extra
+
+    # Eliminar las formulas defectuosas de la plantilla en el area
+    # de detalle y dejar vacias las filas que no se utilicen.
+    ultima_fila_detalle = max(22, 10 + len(conteos))
+
+    for fila in range(fila_inicio, ultima_fila_detalle + 1):
+        for columna in range(1, 10):
+            hoja.cell(fila, columna).value = None
+
+    # Calcular diferencias y valores directamente.
+    # Los faltantes tienen valor negativo y los sobrantes positivo.
+    total_faltantes_unidades = 0
+    total_faltantes_valor = 0
+    total_sobrantes_unidades = 0
+    total_sobrantes_valor = 0
+
+    for fila, conteo in enumerate(conteos, start=fila_inicio):
+        producto = conteo.base_producto
+
+        existencias = producto.stock_teorico or 0
+        fisico = conteo.cantidad or 0
+        costo = producto.precio_articulo or 0
+
+        faltantes = max(existencias - fisico, 0)
+        valor_faltantes = -(faltantes * costo)
+
+        sobrantes = max(fisico - existencias, 0)
+        valor_sobrantes = sobrantes * costo
+
+        valores = [
+            producto.numero_articulo or "",
+            producto.descripcion or "",
+            existencias,
+            fisico,
+            costo,
+            faltantes,
+            valor_faltantes,
+            sobrantes,
+            valor_sobrantes,
+        ]
+
+        for columna, valor in enumerate(valores, start=1):
+            hoja.cell(
+                row=fila,
+                column=columna,
+                value=valor,
+            )
+
+        total_faltantes_unidades += faltantes
+        total_faltantes_valor += valor_faltantes
+        total_sobrantes_unidades += sobrantes
+        total_sobrantes_valor += valor_sobrantes
+
+    # Guardar totales como valores num?ricos, no como f?rmulas.
+    hoja.cell(fila_totales, 6, total_faltantes_unidades)
+    hoja.cell(fila_totales, 7, total_faltantes_valor)
+    hoja.cell(fila_totales, 8, total_sobrantes_unidades)
+    hoja.cell(fila_totales, 9, total_sobrantes_valor)
+
+    # Mantener la identificacion de la fila de totales.
+    hoja.cell(fila_totales, 2, "TOTAL DIFERENCIAS")
+
+    # Area de impresion: incluye observaciones y firmas.
+    hoja.print_area = f"A1:I{36 + filas_extra}"
+
+    buffer = BytesIO()
+    wb.save(buffer)
+    wb.close()
+
+    return buffer.getvalue()

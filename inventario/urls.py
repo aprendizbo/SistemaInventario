@@ -57,9 +57,9 @@ urlpatterns = [
         name='eliminar_sesion'
     ),
     path(
-        'sesiones/<int:sesion_id>/exportar-conteo-csv/',
-        views.exportar_conteo_csv,
-        name='exportar_conteo_csv'
+        'sesiones/<int:sesion_id>/exportar-excel-diario/',
+        views.exportar_excel_diario,
+        name='exportar_excel_diario'
     ),
 
     # ==========================================
@@ -69,6 +69,16 @@ urlpatterns = [
         'bases/',
         views.bases_productos,
         name='bases_productos'
+    ),
+    path(
+        'subbases/<int:subbase_id>/visualizar/',
+        views.visualizar_inventario,
+        name='visualizar_inventario'
+    ),
+    path(
+        'bases/<int:base_id>/visualizar/',
+        views.visualizar_base_inventario,
+        name='visualizar_base_inventario'
     ),
     path(
         'bases/seleccionar/',
@@ -99,6 +109,11 @@ urlpatterns = [
         'historial-inventarios/',
         views.historial_inventarios,
         name='historial_inventarios'
+    ),
+    path(
+        'historial/estadistica/',
+        views.seleccionar_bases_estadistica,
+        name='seleccionar_bases_estadistica'
     ),
 
     # ==========================================

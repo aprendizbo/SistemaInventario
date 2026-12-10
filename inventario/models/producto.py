@@ -25,6 +25,8 @@ class Producto(models.Model):
     codigo_barras = models.CharField(
         max_length=100,
         unique=False,
+        blank=True,
+        default='',
         help_text='Código de barras del producto',
     )
 
@@ -32,6 +34,7 @@ class Producto(models.Model):
         expression=Case(
             When(
                 estado='ACTIVO',
+                codigo_barras__gt='',
                 then=F('codigo_barras'),
             ),
             default=Value(None),

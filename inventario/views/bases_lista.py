@@ -2,6 +2,7 @@
 
 from django.shortcuts import render
 from django.contrib.auth.decorators import login_required
+from django.db.models import Prefetch
 from ..models import SubBaseInventario, Bodega
 from ..utils import (
     bases_accesibles,
@@ -18,7 +19,16 @@ def bases_productos(request):
     También proporciona las bodegas activas que no tienen
     ningún inventario abierto.
     """
-    bases = bases_accesibles(request.user)
+    bases = bases_accesibles(request.user).prefetch_related(
+        Prefetch(
+            'subbases',
+            queryset=subbases_accesibles(request.user).order_by(
+                '-fecha_creacion',
+                '-id',
+            ),
+            to_attr='subbases_visibles',
+        )
+    )
     base_seleccionada = get_base_seleccionada(request)
     subbase_seleccionada = get_subbase_seleccionada(request)
 

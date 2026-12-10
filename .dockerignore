@@ -24,8 +24,11 @@ env/
 
 *.sql
 *.dump
+# Excel de datos: no versionar ni copiar indiscriminadamente
 *.xlsx
 *.xls
+!inventario/plantillas/PLANTILLA_CONTEO_EJEMPLO.xlsx
+!inventario/plantillas/ESTADISTICA_EJEMPLO.xlsx
 *.csv
 
 backup_*

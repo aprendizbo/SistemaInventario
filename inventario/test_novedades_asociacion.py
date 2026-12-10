@@ -95,12 +95,13 @@ class AsociacionNovedadEntreSesionesTests(TestCase):
 
     def test_asociar_novedad_en_sesion_origen_y_conciliar_posteriores(self):
         """
-        La novedad nace en Conteo 1 y el producto se incorpora allí
-        con 10 unidades como stock inicial (sin ConteoDetalle).
+        La novedad se incorpora con stock teorico cero.
+        La asociacion no crea un conteo ficticio.
+        La sesion de origen conserva el stock inicial sin conteo fisico.
 
-        Conteo 1: NOVEDAD (10, stock inicial).
-        Conteo 2: 10 (diferencia 0).
-        Conteo 3: 5 (diferencia -5).
+        Conteo 1: NOVEDAD con stock inicial 10, diferencia 0.
+        Conteo 2: 10, diferencia 0.
+        Conteo 3: 5, diferencia -5.
         Diferencia final: -5.
         """
 
@@ -118,23 +119,23 @@ class AsociacionNovedadEntreSesionesTests(TestCase):
 
         novedad = self.crear_novedad(sesion_1)
 
-        # Ejecutar la asociación mediante la ruta real.
         respuesta = self.client.post(
             reverse(
                 'inventario:asociar_novedad',
                 args=[novedad.pk],
             ),
+            {
+                'stock_inicial': '10',
+                'precio_articulo': '1250.0000',
+            },
         )
 
         self.assertEqual(respuesta.status_code, 302)
 
-        # La novedad conserva su sesión original y queda asociada.
         novedad.refresh_from_db()
-
         self.assertEqual(novedad.sesion_id, sesion_1.pk)
         self.assertEqual(novedad.estado, 'ASOCIADA')
 
-        # El producto queda incorporado en Conteo 1 con stock inicial 10.
         base_producto = BaseProducto.objects.get(
             subbase=self.subbase,
             producto=self.producto,
@@ -145,8 +146,12 @@ class AsociacionNovedadEntreSesionesTests(TestCase):
             sesion_1.pk,
         )
         self.assertEqual(base_producto.stock_teorico, 10)
+        self.assertEqual(
+            base_producto.precio_articulo,
+            Decimal('1250.0000'),
+        )
 
-        # No debe crearse ningún ConteoDetalle en la sesión de origen.
+        # La sesion de origen no recibe un conteo ficticio.
         self.assertFalse(
             ConteoDetalle.objects.filter(
                 sesion=sesion_1,
@@ -154,7 +159,7 @@ class AsociacionNovedadEntreSesionesTests(TestCase):
             ).exists()
         )
 
-        # Se registran conteos físicos en las sesiones posteriores.
+        # Los conteos fisicos posteriores son independientes.
         ConteoDetalle.objects.create(
             sesion=sesion_2,
             base_producto=base_producto,
@@ -175,7 +180,6 @@ class AsociacionNovedadEntreSesionesTests(TestCase):
             usuario=self.usuario,
         )
 
-        # Verificar la conciliación antes de aplicarla.
         sesiones, resultados = construir_conciliacion_base(
             self.subbase,
         )
@@ -190,7 +194,7 @@ class AsociacionNovedadEntreSesionesTests(TestCase):
         self.assertEqual(resultado['cantidad_final'], 5)
         self.assertEqual(resultado['diferencia_sistema'], -5)
 
-        # Conteo 1: NOVEDAD con stock inicial 10.
+        # Sesion de incorporacion: NOVEDAD con stock inicial.
         self.assertEqual(
             resultado['sesiones'][0]['estado'],
             'NOVEDAD',
@@ -207,7 +211,7 @@ class AsociacionNovedadEntreSesionesTests(TestCase):
             0,
         )
 
-        # Conteo 2: 10 (diferencia 0).
+        # Conteo 2: 10 unidades frente a stock inicial 10.
         self.assertEqual(
             resultado['sesiones'][1]['cantidad'],
             10,
@@ -217,7 +221,7 @@ class AsociacionNovedadEntreSesionesTests(TestCase):
             0,
         )
 
-        # Conteo 3: 5 (diferencia -5).
+        # Conteo 3: 5 unidades frente a stock inicial 10.
         self.assertEqual(
             resultado['sesiones'][2]['cantidad'],
             5,
@@ -227,20 +231,24 @@ class AsociacionNovedadEntreSesionesTests(TestCase):
             -5,
         )
 
-        # El catálogo general permanece intacto.
+        # El catalogo general no se modifica.
         self.producto.refresh_from_db()
 
         self.assertEqual(self.producto.stock_teorico, 0)
+        self.assertEqual(
+            self.producto.precio_articulo,
+            Decimal('8000.0000'),
+        )
         self.assertEqual(self.producto.estado, 'ACTIVO')
+
 
     def test_asociar_novedad_en_ultima_sesion_sin_sesiones_posteriores(self):
         """
-        Si la novedad ocurre en la última sesión y no hay sesiones
-        posteriores, el producto queda completo con las unidades de la
-        novedad como cantidad final.
+        Si la novedad ocurre en la ultima sesion, se requiere
+        un conteo fisico real para completar el producto.
         """
 
-        self.crear_sesion(
+        sesion_1 = self.crear_sesion(
             'Conteo 1',
             minutos=0,
             estado='CERRADA',
@@ -259,9 +267,34 @@ class AsociacionNovedadEntreSesionesTests(TestCase):
                 'inventario:asociar_novedad',
                 args=[novedad.pk],
             ),
+            {
+                'stock_inicial': '10',
+                'precio_articulo': '0',
+            },
         )
 
         self.assertEqual(respuesta.status_code, 302)
+
+        base_producto = BaseProducto.objects.get(
+            subbase=self.subbase,
+            producto=self.producto,
+        )
+
+        self.assertEqual(base_producto.stock_teorico, 10)
+        self.assertEqual(
+            base_producto.precio_articulo,
+            Decimal('0.0000'),
+        )
+        self.assertEqual(
+            base_producto.sesion_incorporacion_id,
+            sesion_2.pk,
+        )
+
+        self.assertFalse(
+            ConteoDetalle.objects.filter(
+                base_producto=base_producto,
+            ).exists()
+        )
 
         sesiones, resultados = construir_conciliacion_base(
             self.subbase,
@@ -278,18 +311,42 @@ class AsociacionNovedadEntreSesionesTests(TestCase):
         self.assertEqual(resultado['diferencia_sistema'], 0)
         self.assertEqual(resultado['sesion_final'].id, sesion_2.pk)
 
-        # Conteo 1: NOVEDAD sin cantidad.
-        self.assertEqual(resultado['sesiones'][0]['estado'], 'NOVEDAD')
-        self.assertIsNone(resultado['sesiones'][0]['cantidad'])
+        # Sesion anterior: NOVEDAD sin cantidad.
+        self.assertEqual(
+            resultado['sesiones'][0]['estado'],
+            'NOVEDAD',
+        )
+        self.assertIsNone(
+            resultado['sesiones'][0]['cantidad']
+        )
 
-        # Conteo 2: NOVEDAD con stock inicial 10.
-        self.assertEqual(resultado['sesiones'][1]['estado'], 'NOVEDAD')
-        self.assertEqual(resultado['sesiones'][1]['cantidad'], 10)
-        self.assertEqual(resultado['sesiones'][1]['diferencia'], 0)
+        # Sesion de incorporacion: NOVEDAD con stock inicial.
+        self.assertEqual(
+            resultado['sesiones'][1]['estado'],
+            'NOVEDAD',
+        )
+        self.assertFalse(
+            resultado['sesiones'][1]['tiene_registro']
+        )
+        self.assertEqual(
+            resultado['sesiones'][1]['cantidad'],
+            10,
+        )
+        self.assertEqual(
+            resultado['sesiones'][1]['diferencia'],
+            0,
+        )
+
+        self.producto.refresh_from_db()
+        self.assertEqual(
+            self.producto.precio_articulo,
+            Decimal('8000.0000'),
+        )
+
 
     def test_rechazar_asociacion_si_subbase_esta_cerrada(self):
         """
-        No se permite asociar una novedad cuando la subbase ya está cerrada.
+        No se permite asociar una novedad cuando la subbase esta cerrada.
         La novedad debe permanecer pendiente.
         """
 
@@ -310,6 +367,10 @@ class AsociacionNovedadEntreSesionesTests(TestCase):
                 'inventario:asociar_novedad',
                 args=[novedad.pk],
             ),
+            {
+                'stock_inicial': '10',
+                'precio_articulo': '1250.0000',
+            },
         )
 
         self.assertEqual(respuesta.status_code, 200)
@@ -320,6 +381,113 @@ class AsociacionNovedadEntreSesionesTests(TestCase):
         self.assertFalse(
             BaseProducto.objects.filter(
                 subbase=self.subbase,
+                producto=self.producto,
+            ).exists()
+        )
+
+    def test_rechazar_novedad_si_codigo_esta_en_otra_subbase_misma_bodega(self):
+        # El c?digo ya est? asociado a una subbase hermana de la misma bodega.
+        subbase_hermana = SubBaseInventario.objects.create(
+            base_principal=self.base,
+            nombre="Subbase hermana con c?digo existente",
+            creado_por=self.usuario,
+            excel_importado=True,
+        )
+
+        BaseProducto.objects.create(
+            subbase=subbase_hermana,
+            producto=self.producto,
+            codigo_barras=self.producto.codigo_barras,
+            numero_articulo=self.producto.numero_articulo,
+            descripcion=self.producto.descripcion,
+            stock_teorico=5,
+            precio_articulo=100,
+        )
+
+        sesion_origen = self.crear_sesion(
+            "Sesi?n de novedad con conflicto",
+            minutos=0,
+            estado="CERRADA",
+        )
+        novedad = self.crear_novedad(sesion_origen)
+
+        respuesta = self.client.post(
+            reverse("inventario:asociar_novedad", args=[novedad.pk]),
+            {"stock_inicial": "10", "precio_articulo": "1250.0000"},
+        )
+
+        self.assertEqual(respuesta.status_code, 200)
+
+        novedad.refresh_from_db()
+        self.assertEqual(novedad.estado, "PENDIENTE")
+
+        self.assertFalse(
+            BaseProducto.objects.filter(
+                subbase=self.subbase,
+                producto=self.producto,
+            ).exists()
+        )
+
+        self.assertTrue(
+            BaseProducto.objects.filter(
+                subbase=subbase_hermana,
+                producto=self.producto,
+            ).exists()
+        )
+
+    def test_permitir_novedad_si_codigo_esta_en_otra_bodega(self):
+        # Una asociaci?n en otra bodega no debe bloquear la incorporaci?n.
+        otra_base = BaseInventario.objects.create(
+            nombre="Otra bodega para prueba de novedad",
+            creado_por=self.usuario,
+        )
+
+        otra_subbase = SubBaseInventario.objects.create(
+            base_principal=otra_base,
+            nombre="Subbase de otra bodega",
+            creado_por=self.usuario,
+            excel_importado=True,
+        )
+
+        BaseProducto.objects.create(
+            subbase=otra_subbase,
+            producto=self.producto,
+            codigo_barras=self.producto.codigo_barras,
+            numero_articulo=self.producto.numero_articulo,
+            descripcion=self.producto.descripcion,
+            stock_teorico=5,
+            precio_articulo=100,
+        )
+
+        sesion_origen = self.crear_sesion(
+            "Sesi?n de novedad en bodega destino",
+            minutos=0,
+            estado="CERRADA",
+        )
+        novedad = self.crear_novedad(sesion_origen)
+
+        respuesta = self.client.post(
+            reverse("inventario:asociar_novedad", args=[novedad.pk]),
+            {"stock_inicial": "10", "precio_articulo": "0"},
+        )
+
+        self.assertEqual(respuesta.status_code, 302)
+
+        novedad.refresh_from_db()
+        self.assertEqual(novedad.estado, "ASOCIADA")
+
+        asociacion = BaseProducto.objects.get(
+            subbase=self.subbase,
+            producto=self.producto,
+        )
+
+        self.assertEqual(asociacion.codigo_barras, "770100000099")
+        self.assertEqual(asociacion.stock_teorico, 10)
+        self.assertEqual(asociacion.precio_articulo, Decimal("0"))
+
+        self.assertTrue(
+            BaseProducto.objects.filter(
+                subbase=otra_subbase,
                 producto=self.producto,
             ).exists()
         )

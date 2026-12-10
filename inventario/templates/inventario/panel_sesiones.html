@@ -1,20 +1,21 @@
-﻿{% extends 'inventario/base.html' %}
+{% extends 'inventario/base.html' %}
 
 {% block title %}Selección de Sesión | Boccherini{% endblock %}
 
 {% block content %}
-<div class="max-w-[1400px] w-full mx-auto space-y-5">
+<div class="max-w-[1400px] w-full mx-auto space-y-3">
 
     <!-- ===================================================== -->
     <!-- CABECERA -->
     <!-- ===================================================== -->
-    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+    <div class="flex flex-col gap-2 bg-white p-3 rounded-xl border border-slate-200 shadow-sm">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div>
-            <h2 class="text-xl font-bold text-slate-900 flex items-center gap-2">
-                <i data-lucide="clock" class="w-6 h-6 text-[#0055A5]"></i>
+            <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                <i data-lucide="clock" class="w-5 h-5 text-[#0055A5]"></i>
                 Seleccione la Sesión de Trabajo
             </h2>
-            <p class="text-xs text-slate-500 mt-0.5">
+            <p class="text-[11px] text-slate-500 mt-0.5">
                 Elija o genere una sesión de control abierta para iniciar la lectura física.
             </p>
         </div>
@@ -42,6 +43,17 @@
                 </button>
             </form>
         </div>
+    {% endif %}
+        </div>
+
+    {% if not subbase_activa %}
+    <div class="px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[11px]">
+        Selecciona una subbase de inventario para consultar exclusivamente sus sesiones.
+    </div>
+    {% elif base_cerrada %}
+    <div class="px-3 py-2 rounded-lg bg-slate-100 border border-slate-300 text-slate-700 text-[11px]">
+        Esta base principal está cerrada. Sus registros se conservan como históricos y no están disponibles en el panel operativo.
+    </div>
     {% endif %}
     </div>
 
@@ -71,20 +83,11 @@
     {% endif %}
 
     <!-- ===================================================== -->
-    {% if not subbase_activa %}
-    <div class="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-sm">
-        Selecciona una subbase de inventario para consultar exclusivamente sus sesiones.
-    </div>
-    {% elif base_cerrada %}
-    <div class="p-4 rounded-xl bg-slate-100 border border-slate-300 text-slate-700 text-sm">
-        Esta base principal está cerrada. Sus registros se conservan como históricos y no están disponibles en el panel operativo.
-    </div>
-    {% endif %}
     <!-- GRID DE SESIONES -->
     <!-- ===================================================== -->
-    <div class="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+    <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {% for sesion in sesiones %}
-        <div class="bg-white rounded-2xl border border-slate-200 p-5 flex flex-col justify-between shadow-sm hover:border-[#0055A5]/30 hover:shadow-md transition-all group">
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 flex flex-col justify-between min-w-0 shadow-sm hover:border-[#0055A5]/30 hover:shadow-md transition-all group">
             <div>
                 <!-- INSIGNIAS SUPERIORES -->
                 <div class="flex items-center justify-between mb-4">
@@ -103,9 +106,9 @@
                 </div>
 
                 <!-- TÍTULO DE SESIÓN -->
-                <div class="flex items-start justify-between gap-2 mb-3">
+                <div class="flex items-start justify-between gap-2 mb-3 min-w-0">
 
-                    <h3 class="text-base font-bold text-slate-800 tracking-tight">
+                    <h3 class="text-base font-bold text-slate-800 tracking-tight min-w-0 break-words [overflow-wrap:anywhere]">
                         {{ sesion.nombre|default:"Sesión sin descripción" }}
                     </h3>
 
@@ -165,11 +168,11 @@
                 {% endif %}
 
                 <!-- DETALLES DE LA BASE -->
-                <p class="text-xs text-slate-500 flex items-start gap-1">
+                <p class="text-xs text-slate-500 flex items-start gap-1 min-w-0">
                     <i data-lucide="database" class="w-3.5 h-3.5 mt-0.5 text-slate-400"></i>
                     <span>Base principal:
                         {% if sesion.subbase %}
-                            <span class="font-bold text-slate-700">{{ sesion.subbase.base_principal.nombre }} / {{ sesion.subbase.nombre }}</span>
+                            <span class="font-bold text-slate-700 min-w-0 break-words [overflow-wrap:anywhere]">{{ sesion.subbase.base_principal.nombre }} / {{ sesion.subbase.nombre }}</span>
                         {% else %}
                             <span class="font-bold text-rose-500">Sin base asociada</span>
                         {% endif %}
@@ -178,14 +181,14 @@
 
                 <!-- FECHAS -->
                 <div class="mt-3 space-y-1 bg-slate-50 p-2.5 rounded-lg border border-slate-100">
-                    <p class="text-[11px] text-slate-500 flex items-center gap-1.5">
+                    <p class="text-[11px] text-slate-500 flex flex-wrap items-start gap-1.5 min-w-0">
                         <i data-lucide="calendar-plus" class="w-3.5 h-3.5 text-slate-400"></i>
-                        Inicio: <span class="font-medium text-slate-700">{{ sesion.fecha_inicio|date:"d/m/Y - h:i a" }}</span>
+                        Inicio: <span class="font-medium text-slate-700 break-words">{{ sesion.fecha_inicio|date:"d/m/Y - h:i a" }}</span>
                     </p>
                     {% if sesion.fecha_fin %}
-                    <p class="text-[11px] text-slate-500 flex items-center gap-1.5">
+                    <p class="text-[11px] text-slate-500 flex flex-wrap items-start gap-1.5 min-w-0">
                         <i data-lucide="calendar-check" class="w-3.5 h-3.5 text-slate-400"></i>
-                        Fin: <span class="font-medium text-slate-700">{{ sesion.fecha_fin|date:"d/m/Y - h:i a" }}</span>
+                        Fin: <span class="font-medium text-slate-700 break-words">{{ sesion.fecha_fin|date:"d/m/Y - h:i a" }}</span>
                     </p>
                     {% endif %}
                 </div>
@@ -194,14 +197,14 @@
                 <div class="mt-3">
                     {% if sesion.subbase %}
                         {% if sesion.subbase.conciliacion_aplicada %}
-                        <p class="text-[11px] text-emerald-700 bg-emerald-50 px-2 py-1.5 rounded-lg border border-emerald-100 font-semibold flex items-center gap-1.5">
+                        <p class="text-[11px] text-emerald-700 bg-emerald-50 px-2 py-1.5 rounded-lg border border-emerald-100 font-semibold flex flex-wrap items-center gap-1.5 min-w-0">
                             <i data-lucide="check" class="w-3.5 h-3.5"></i> Subbase conciliada
                             {% if sesion.subbase.fecha_conciliacion %}
-                                <span class="text-emerald-600/70 ml-auto font-medium">· {{ sesion.subbase.fecha_conciliacion|date:"d/m/Y - h:i a" }}</span>
+                                <span class="text-emerald-600/70 basis-full ml-5 font-medium break-words">· {{ sesion.subbase.fecha_conciliacion|date:"d/m/Y - h:i a" }}</span>
                             {% endif %}
                         </p>
                         {% else %}
-                        <p class="text-[11px] text-amber-700 bg-amber-50 px-2 py-1.5 rounded-lg border border-amber-100 font-semibold flex items-center gap-1.5">
+                        <p class="text-[11px] text-amber-700 bg-amber-50 px-2 py-1.5 rounded-lg border border-amber-100 font-semibold flex flex-wrap items-center gap-1.5 min-w-0">
                             <i data-lucide="alert-circle" class="w-3.5 h-3.5"></i> Subbase sin conciliar
                         </p>
                         {% endif %}
@@ -225,18 +228,18 @@
                     </a>
 
                     <!-- ACCIONES SECUNDARIAS -->
-                    <div class="flex gap-2">
-                        <a href="{% url 'inventario:exportar_conteo_csv' sesion.id %}" class="flex-1 inline-flex items-center justify-center bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2 px-1 rounded-xl text-[10px] uppercase tracking-wider transition-colors gap-1.5" title="Descargar avance actual en CSV">
-                            <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i> CSV
+                    <div class="grid grid-cols-2 gap-2">
+                        <a href="{% url 'inventario:exportar_excel_diario' sesion.id %}" class="min-w-0 inline-flex items-center justify-center bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2 px-1 rounded-xl text-[10px] uppercase tracking-wider transition-colors gap-1.5" title="Descargar Excel diario de esta sesi?n">
+                            <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i> Excel diario
                         </a>
 
                         {% if sesion.subbase %}
-                        <a href="{% url 'inventario:conciliacion_base' sesion.subbase.id %}" class="flex-[1.5] inline-flex items-center justify-center bg-amber-100 hover:bg-amber-200 text-amber-800 font-bold py-2 px-1 rounded-xl text-[10px] uppercase tracking-wider transition-colors gap-1.5" title="Ver diferencias generales y aplicar">
+                        <a href="{% url 'inventario:conciliacion_base' sesion.subbase.id %}" class="min-w-0 inline-flex items-center justify-center bg-amber-100 hover:bg-amber-200 text-amber-800 font-bold py-2 px-1 rounded-xl text-[10px] uppercase tracking-wider transition-colors gap-1.5" title="Ver diferencias generales y aplicar">
                             <i data-lucide="scale" class="w-3.5 h-3.5"></i> Conciliar
                         </a>
                         {% endif %}
 
-                        <form method="POST" action="{% url 'inventario:cerrar_sesion' sesion.id %}" class="flex-1" onsubmit="return confirm('¿Seguro que deseas cerrar esta sesión de inventario? La sesión quedará finalizada y ya no podrá continuar el conteo.');">
+                        <form method="POST" action="{% url 'inventario:cerrar_sesion' sesion.id %}" class="col-span-2 min-w-0" onsubmit="return confirm('¿Seguro que deseas cerrar esta sesión de inventario? La sesión quedará finalizada y ya no podrá continuar el conteo.');">
                             {% csrf_token %}
                             <button type="submit" class="w-full inline-flex items-center justify-center bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold py-2 px-1 rounded-xl text-[10px] uppercase tracking-wider transition-colors gap-1.5" title="Finalizar esta sesión de inventario">
                                 <i data-lucide="lock" class="w-3.5 h-3.5"></i> Cerrar
@@ -246,19 +249,19 @@
 
                 {% else %}
                     <!-- ESTADO CERRADA -->
-                    <div class="flex gap-2 w-full">
-                        <div class="flex-1 inline-flex items-center justify-center bg-slate-50 text-slate-400 font-semibold py-2.5 px-1 rounded-xl text-[10px] uppercase tracking-wider border border-slate-200 select-none gap-1.5">
+                    <div class="grid grid-cols-2 gap-2 w-full">
+                        <div class="min-w-0 inline-flex items-center justify-center bg-slate-50 text-slate-400 font-semibold py-2.5 px-1 rounded-xl text-[10px] uppercase tracking-wider border border-slate-200 select-none gap-1.5">
                             <i data-lucide="ban" class="w-3.5 h-3.5"></i> Cerrada
                         </div>
 
                         {% if sesion.subbase %}
-                        <a href="{% url 'inventario:conciliacion_base' sesion.subbase.id %}" class="flex-[1.5] inline-flex items-center justify-center bg-slate-800 hover:bg-slate-900 text-white font-bold py-2.5 px-1 rounded-xl text-[10px] uppercase tracking-wider transition-colors shadow-sm gap-1.5">
+                        <a href="{% url 'inventario:conciliacion_base' sesion.subbase.id %}" class="min-w-0 inline-flex items-center justify-center bg-slate-800 hover:bg-slate-900 text-white font-bold py-2.5 px-1 rounded-xl text-[10px] uppercase tracking-wider transition-colors shadow-sm gap-1.5">
                             <i data-lucide="database" class="w-3.5 h-3.5"></i> Ver Base
                         </a>
                         {% endif %}
 
-                        <a href="{% url 'inventario:exportar_conteo_csv' sesion.id %}" class="flex-1 inline-flex items-center justify-center bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-bold py-2.5 px-1 rounded-xl text-[10px] uppercase tracking-wider transition-colors gap-1.5">
-                            <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i> CSV
+                        <a href="{% url 'inventario:exportar_excel_diario' sesion.id %}" class="min-w-0 inline-flex items-center justify-center bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-bold py-2.5 px-1 rounded-xl text-[10px] uppercase tracking-wider transition-colors gap-1.5">
+                            <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i> Excel diario
                         </a>
                     </div>
                 {% endif %}

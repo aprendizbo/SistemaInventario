@@ -1,4 +1,4 @@
-﻿from .sesiones_panel import panel_sesiones
+from .sesiones_panel import panel_sesiones
 from .sesiones_creacion import crear_sesion
 from .sesiones_edicion import modificar_nombre_sesion
 from .sesiones_cierre import cerrar_sesion
@@ -20,7 +20,7 @@ from .novedades_creacion import crear_desde_novedad
 from .novedades_rechazo import rechazar_novedad
 
 from .reportes import (
-    exportar_conteo_csv,
+    exportar_excel_diario,
     seleccionar_base_exportar,
     exportar_base_excel,
     exportar_base_excel_historial,
@@ -60,3 +60,10 @@ from .bodegas import (
     editar_bodega,
     cambiar_estado_bodega,
 )
+
+from .inventario_visualizacion import (
+    visualizar_inventario,
+    visualizar_base_inventario,
+)
+
+from .estadistica import seleccionar_bases_estadistica

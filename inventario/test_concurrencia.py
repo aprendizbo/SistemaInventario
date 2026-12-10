@@ -1,4 +1,4 @@
-﻿import json
+import json
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 
@@ -70,6 +70,87 @@ class EscaneoConcurrenteTests(TransactionTestCase):
         )
 
         self.url = reverse('inventario:procesar_escaneo')
+
+    def test_administrador_no_puede_cerrar_base_de_otro_operario(self):
+        administrador = User.objects.create_user(
+            username='administrador_prueba_cierre',
+            password='clave_temporal_administrador',
+            is_staff=True,
+        )
+
+        # Dejar la subbase en condiciones para permitir el cierre.
+        self.subbase.estado = 'CERRADA'
+        self.subbase.fecha_cierre = timezone.now()
+        self.subbase.conciliacion_aplicada = True
+        self.subbase.save(
+            update_fields=[
+                'estado',
+                'fecha_cierre',
+                'conciliacion_aplicada',
+            ]
+        )
+
+        cliente = Client()
+        cliente.force_login(administrador)
+
+        respuesta = cliente.post(
+            reverse(
+                'inventario:cerrar_base_inventario',
+                args=[self.base.pk],
+            )
+        )
+
+        # El administrador no debe tener permiso para cerrar
+        # una base que pertenece a otro operario.
+        self.assertEqual(respuesta.status_code, 404)
+
+        self.base.refresh_from_db()
+        self.assertEqual(self.base.estado, 'ACTIVA')
+        self.assertIsNone(self.base.fecha_cierre)
+        self.assertIsNone(self.base.cerrado_por_id)
+
+    def test_administrador_no_puede_crear_subbase_en_base_ajena(self):
+        administrador = User.objects.create_user(
+            username='administrador_prueba_subbase',
+            password='clave_temporal_administrador',
+            is_staff=True,
+        )
+
+        cliente = Client()
+        cliente.force_login(administrador)
+
+        # El administrador puede seleccionar la base para supervisarla.
+        respuesta_seleccion = cliente.post(
+            reverse('inventario:seleccionar_base'),
+            data={'base_id': self.base.pk},
+        )
+
+        self.assertEqual(respuesta_seleccion.status_code, 302)
+
+        cantidad_inicial = SubBaseInventario.objects.filter(
+            base_principal=self.base,
+        ).count()
+
+        # Pero no puede crear una subbase dentro de una base ajena.
+        respuesta_creacion = cliente.post(
+            reverse('inventario:crear_subbase'),
+            data={'nombre_subbase': 'Subbase creada por administrador'},
+        )
+
+        self.assertEqual(respuesta_creacion.status_code, 302)
+
+        cantidad_final = SubBaseInventario.objects.filter(
+            base_principal=self.base,
+        ).count()
+
+        self.assertEqual(cantidad_final, cantidad_inicial)
+
+        self.assertFalse(
+            SubBaseInventario.objects.filter(
+                base_principal=self.base,
+                nombre='Subbase creada por administrador',
+            ).exists()
+        )
 
     def test_no_cerrar_base_con_subbase_activa(self):
         cliente = Client()
@@ -455,6 +536,8 @@ class EscaneoConcurrenteTests(TransactionTestCase):
                 data={
                     'producto_id': producto_id,
                     'sesion_resolucion_id': self.sesion.pk,
+                    'stock_inicial': '5',
+                    'precio_articulo': '0',
                 },
             )
 

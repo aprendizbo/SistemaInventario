@@ -3,10 +3,12 @@ from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+from django.urls import reverse
 from django.utils import timezone
 
 from inventario.models import (
     BaseInventario,
+    Bodega,
     SubBaseInventario,
     Producto,
     BaseProducto,
@@ -180,11 +182,11 @@ class ConciliacionSubbaseTests(TestCase):
         self.assertTrue(self.subbase.conciliacion_aplicada)
         self.assertEqual(self.subbase.estado, 'CERRADA')
 
-        # Al ser la única subbase, la base principal debe cerrarse.
+        # La conciliación cierra únicamente la subbase.
         self.base.refresh_from_db()
-        self.assertEqual(self.base.estado, 'CERRADA')
-        self.assertIsNotNone(self.base.fecha_cierre)
-        self.assertEqual(self.base.cerrado_por, self.usuario)
+        self.assertEqual(self.base.estado, 'ACTIVA')
+        self.assertIsNone(self.base.fecha_cierre)
+        self.assertIsNone(self.base.cerrado_por)
 
         # El catálogo maestro no debe modificarse.
         self.producto.refresh_from_db()
@@ -200,6 +202,208 @@ class ConciliacionSubbaseTests(TestCase):
             1,
         )
 
+    def test_conciliar_producto_sin_codigo_barras_conservando_referencia(self):
+        """
+        Un producto identificado por referencia y sin codigo de barras
+        debe generar historial sin perder su numero_articulo.
+        """
+
+        self.base_producto.codigo_barras = None
+        self.base_producto.save(update_fields=["codigo_barras"])
+
+        sesion = self.crear_sesion("Conteo por referencia")
+
+        self.registrar_conteo(
+            sesion=sesion,
+            base_producto=self.base_producto,
+            cantidad=7,
+        )
+
+        subbase, total = self.aplicar_conciliacion()
+
+        self.assertEqual(total, 1)
+
+        historial = HistorialProducto.objects.get(
+            subbase=self.subbase,
+            producto=self.producto,
+        )
+
+        self.assertIsNone(historial.codigo_barras)
+        self.assertEqual(historial.numero_articulo, "ART-001")
+        self.assertEqual(historial.cantidad_contada, 7)
+        self.assertEqual(historial.stock_teorico, 20)
+        self.assertEqual(historial.diferencia, -13)
+
+        self.subbase.refresh_from_db()
+        self.assertTrue(self.subbase.conciliacion_aplicada)
+        self.assertEqual(self.subbase.estado, "CERRADA")
+
+        # El catalogo maestro no debe modificarse.
+        self.producto.refresh_from_db()
+        self.assertEqual(self.producto.codigo_barras, "770100000001")
+        self.assertEqual(self.producto.numero_articulo, "ART-001")
+
+    def test_liberar_bodega_despues_de_cerrar_manualmente_la_base(self):
+        """
+        Conciliar la última subbase no cierra la base principal.
+        La bodega solo se libera después del cierre manual.
+        """
+
+        bodega = Bodega.objects.create(
+            nombre='Bodega de prueba de conciliacion',
+            sigla='BCL',
+            activa=True,
+        )
+
+        self.base.bodega = bodega
+        self.base.save(update_fields=['bodega'])
+
+        sesion = self.crear_sesion(
+            'Conteo para liberar bodega',
+        )
+
+        self.registrar_conteo(
+            sesion=sesion,
+            cantidad=20,
+        )
+
+        subbase, total = self.aplicar_conciliacion()
+
+        self.assertEqual(total, 1)
+
+        self.subbase.refresh_from_db()
+        self.base.refresh_from_db()
+
+        self.assertTrue(self.subbase.conciliacion_aplicada)
+        self.assertEqual(self.subbase.estado, 'CERRADA')
+
+        # La base principal continúa activa.
+        self.assertEqual(self.base.estado, 'ACTIVA')
+        self.assertIsNone(self.base.fecha_cierre)
+        self.assertIsNone(self.base.cerrado_por)
+        self.assertEqual(self.base.bodega_id, bodega.pk)
+
+        self.client.force_login(self.usuario)
+
+        # La bodega continúa ocupada: no se crea otro inventario.
+        respuesta = self.client.post(
+            reverse('inventario:crear_base_inventario'),
+            {'bodega_id': bodega.pk},
+        )
+
+        self.assertEqual(respuesta.status_code, 302)
+        self.assertEqual(
+            BaseInventario.objects.filter(bodega=bodega).count(),
+            1,
+        )
+
+        # El propietario finaliza expresamente la base principal.
+        respuesta_cierre = self.client.post(
+            reverse(
+                'inventario:cerrar_base_inventario',
+                args=[self.base.pk],
+            )
+        )
+
+        self.assertEqual(respuesta_cierre.status_code, 302)
+
+        self.base.refresh_from_db()
+
+        self.assertEqual(self.base.estado, 'CERRADA')
+        self.assertIsNotNone(self.base.fecha_cierre)
+        self.assertEqual(self.base.cerrado_por, self.usuario)
+
+        self.assertTrue(
+            LogAuditoria.objects.filter(
+                usuario=self.usuario,
+                accion='MODIFICAR',
+                modelo='BaseInventario',
+                objeto_id=str(self.base.pk),
+            ).exists()
+        )
+
+        # Ahora sí se puede abrir otro inventario en la bodega.
+        respuesta_nueva = self.client.post(
+            reverse('inventario:crear_base_inventario'),
+            {'bodega_id': bodega.pk},
+        )
+
+        self.assertEqual(respuesta_nueva.status_code, 302)
+
+        bases = BaseInventario.objects.filter(
+            bodega=bodega,
+        ).order_by('pk')
+
+        self.assertEqual(bases.count(), 2)
+
+        nueva_base = bases.exclude(
+            pk=self.base.pk,
+        ).get()
+
+        self.assertEqual(nueva_base.estado, 'ACTIVA')
+        self.assertIsNone(nueva_base.fecha_cierre)
+        self.assertEqual(nueva_base.bodega_id, bodega.pk)
+
+        # El inventario y su historial anteriores se conservan.
+        self.assertTrue(
+            HistorialProducto.objects.filter(
+                subbase=self.subbase,
+                producto=self.producto,
+            ).exists()
+        )
+    def test_permitir_crear_subbase_despues_de_conciliar_otra(self):
+        """
+        Conciliar una subbase no debe impedir crear otra
+        mientras la base principal continúe activa.
+        """
+
+        sesion = self.crear_sesion(
+            'Conteo de primera subbase',
+        )
+
+        self.registrar_conteo(
+            sesion=sesion,
+            cantidad=20,
+        )
+
+        self.aplicar_conciliacion()
+
+        self.base.refresh_from_db()
+        self.subbase.refresh_from_db()
+
+        self.assertEqual(self.base.estado, 'ACTIVA')
+        self.assertEqual(self.subbase.estado, 'CERRADA')
+        self.assertTrue(self.subbase.conciliacion_aplicada)
+
+        self.client.force_login(self.usuario)
+
+        # Seleccionar la base principal para crear otra subbase.
+        respuesta_seleccion = self.client.post(
+            reverse('inventario:seleccionar_base'),
+            {'base_id': self.base.pk},
+        )
+
+        self.assertEqual(respuesta_seleccion.status_code, 302)
+
+        respuesta_creacion = self.client.post(
+            reverse('inventario:crear_subbase'),
+            {'nombre_subbase': 'Subbase adicional después de conciliación'},
+        )
+
+        self.assertEqual(respuesta_creacion.status_code, 302)
+
+        nueva_subbase = SubBaseInventario.objects.get(
+            base_principal=self.base,
+            nombre='Subbase adicional después de conciliación',
+        )
+
+        self.assertEqual(nueva_subbase.estado, 'ACTIVA')
+        self.assertFalse(nueva_subbase.conciliacion_aplicada)
+        self.assertFalse(nueva_subbase.excel_importado)
+
+        self.base.refresh_from_db()
+        self.assertEqual(self.base.estado, 'ACTIVA')
+        self.assertIsNone(self.base.fecha_cierre)
     def test_bloquear_conciliacion_si_falta_conteo_en_una_sesion(self):
         """
         La ausencia de ConteoDetalle debe bloquear la conciliación,
@@ -481,10 +685,11 @@ class ConciliacionSubbaseTests(TestCase):
 
     def test_producto_incorporado_en_sesion_posterior(self):
         """
-        El producto no debe generar pendientes antes de incorporarse.
+        El producto no genera pendientes antes de incorporarse.
         Conteo 1: NOVEDAD (sin cantidad).
-        Conteo 2: NOVEDAD con 10 (stock inicial local, sin ConteoDetalle).
-        Conteo 3: 5, diferencia -5.
+        Conteo 2: NOVEDAD con stock inicial 10 y diferencia cero,
+        sin conteo fisico.
+        Conteo 3: conteo fisico 5, diferencia -5.
         """
 
         fecha_base = timezone.now()
@@ -564,13 +769,14 @@ class ConciliacionSubbaseTests(TestCase):
         self.assertFalse(resultado_nuevo['sesiones'][0]['tiene_registro'])
         self.assertIsNone(resultado_nuevo['sesiones'][0]['cantidad'])
 
-        # Conteo 2: NOVEDAD con 10 (stock inicial local, diferencia 0).
+        # Conteo 2: NOVEDAD con stock inicial, sin conteo fisico.
         self.assertEqual(resultado_nuevo['sesiones'][1]['estado'], 'NOVEDAD')
         self.assertFalse(resultado_nuevo['sesiones'][1]['tiene_registro'])
+        self.assertTrue(resultado_nuevo['sesiones'][1]['es_sesion_incorporacion'])
         self.assertEqual(resultado_nuevo['sesiones'][1]['cantidad'], 10)
         self.assertEqual(resultado_nuevo['sesiones'][1]['diferencia'], 0)
 
-        # Conteo 3: 5 (diferencia -5).
+        # Conteo 3: 5 unidades frente al stock inicial de 10.
         self.assertTrue(resultado_nuevo['sesiones'][2]['tiene_registro'])
         self.assertEqual(resultado_nuevo['sesiones'][2]['cantidad'], 5)
         self.assertEqual(resultado_nuevo['sesiones'][2]['diferencia'], -5)

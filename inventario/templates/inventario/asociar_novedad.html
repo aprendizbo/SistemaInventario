@@ -1,4 +1,4 @@
-﻿{% extends 'inventario/base.html' %}
+{% extends 'inventario/base.html' %}
 
 {% block title %}Enlazar Novedad | Boccherini{% endblock %}
 
@@ -49,9 +49,12 @@
                     </div>
 
                     <div class="flex flex-col gap-1.5">
-                        <span class="text-[11px] text-slate-400">Cantidad leída:</span>
+                        <span class="text-[11px] text-slate-400">Cantidad leída en la novedad:</span>
                         <span class="font-bold text-[#2563EB] bg-blue-50 border border-blue-100 px-2.5 py-1.5 rounded-lg w-fit">
                             {{ novedad.cantidad }} und.
+                        </span>
+                        <span class="text-[10px] text-slate-500">
+                            Valor sugerido para el stock inicial; puede modificarlo.
                         </span>
                     </div>
                 </div>
@@ -104,18 +107,76 @@
                         </p>
                     </div>
 
+                    <div class="space-y-2">
+                        <label for="stock_inicial"
+                               class="block text-xs font-bold text-slate-700">
+                            Stock inicial del producto
+                        </label>
+                        <input
+                            type="number"
+                            id="stock_inicial"
+                            name="stock_inicial"
+                            value="{{ stock_inicial }}"
+                            min="0"
+                            max="4294967295"
+                            step="1"
+                            required
+                            inputmode="numeric"
+                            placeholder="Ingrese el stock inicial"
+                            class="w-full rounded-xl border border-slate-300 bg-white py-3 px-3 text-sm font-semibold text-slate-800 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                        >
+                        <p class="text-[11px] text-slate-500">
+                            Valor sugerido: {{ novedad.cantidad }} unidades.
+                            Puede modificarlo. Se admiten valores enteros
+                            entre 0 y 4.294.967.295.
+                        </p>
+                    </div>
+
+                    <div class="space-y-2">
+                        <label for="precio_articulo"
+                               class="block text-xs font-bold text-slate-700">
+                            Precio unitario del producto
+                        </label>
+
+                        <div class="relative">
+                            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-slate-500">
+                                $
+                            </span>
+                            <input
+                                type="number"
+                                id="precio_articulo"
+                                name="precio_articulo"
+                                value="{{ precio_articulo }}"
+                                min="0"
+                                max="99999999.9999"
+                                step="0.0001"
+                                required
+                                inputmode="decimal"
+                                placeholder="Ingrese el precio unitario"
+                                class="w-full rounded-xl border border-slate-300 bg-white py-3 pl-8 pr-3 text-sm font-semibold text-slate-800 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                            >
+                        </div>
+
+                        <p class="text-[11px] text-slate-500">
+                            Ingrese el precio correspondiente a esta asociación.
+                            Puede ingresar 0. Se admiten máximo cuatro decimales.
+                            No se utilizará el precio del Catálogo General.
+                        </p>
+                    </div>
+
                     <div class="flex items-start gap-2 bg-blue-50/50 p-3.5 rounded-lg border border-blue-100">
                         <i data-lucide="shield-check"
                            class="w-4 h-4 text-blue-600 shrink-0 mt-0.5"></i>
 
                         <p class="text-[11px] text-slate-600 leading-relaxed">
                             <strong>Importante:</strong>
-                            las {{ novedad.cantidad }} unidades detectadas serán
-                            el stock inicial de este producto en la subbase.
-                            Esta cantidad se registra como NOVEDAD, no como conteo físico.
-                            Los conteos posteriores calcularán sus diferencias
-                            frente a este stock inicial.
-                            El Catálogo General no será modificado.
+                            el producto se incorporara con el stock inicial
+                            <strong>que usted ingrese</strong> y con el
+                            precio unitario indicado. La cantidad detectada
+                            se propone como valor inicial, pero puede
+                            modificarla antes de confirmar.
+                            No se creara un conteo ficticio y el Catalogo
+                            General no sera modificado.
                         </p>
                     </div>
 

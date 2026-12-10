@@ -1,0 +1,123 @@
+{% extends 'inventario/base.html' %}
+
+{% block title %}Generar estadística | Boccherini{% endblock %}
+
+{% block content %}
+
+<div class="max-w-6xl mx-auto px-4 py-6 space-y-6">
+
+    <div class="bg-white border border-slate-200 rounded-xl shadow-sm p-5">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+            <div>
+                <h1 class="text-2xl font-black text-slate-900">
+                    Generar estadística
+                </h1>
+                <p class="text-sm text-slate-500 mt-1">
+                    Seleccione una o varias bodegas para generar un único
+                    archivo Excel estadístico.
+                </p>
+            </div>
+
+            <a href="{% url 'inventario:historial_inventarios' %}"
+               class="text-sm font-bold text-slate-600 hover:text-blue-700">
+                Volver al historial
+            </a>
+        </div>
+    </div>
+
+    <form method="post"
+          class="bg-white border border-slate-200 rounded-xl shadow-sm p-5">
+        {% csrf_token %}
+
+        {% if bases %}
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+                <p class="text-sm text-slate-600">
+                    Bodegas disponibles para estadística:
+                    <strong>{{ bases|length }}</strong>
+                </p>
+
+                <label class="inline-flex items-center gap-2 text-sm font-bold text-blue-700 cursor-pointer">
+                    <input type="checkbox"
+                           id="seleccionarTodas"
+                           class="rounded border-slate-300">
+                    Seleccionar todas
+                </label>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+                {% for base in bases %}
+                    <label class="flex items-start gap-3 p-4 border border-slate-200 rounded-lg hover:border-blue-400 hover:bg-blue-50/40 cursor-pointer transition">
+                        <input type="checkbox"
+                               name="bases"
+                               value="{{ base.pk }}"
+                               class="check-base mt-1 rounded border-slate-300 text-blue-600">
+
+                        <span class="min-w-0">
+                            <span class="block font-bold text-slate-800">
+                                {{ base.nombre }}
+                            </span>
+                            <span class="block text-xs text-slate-500 mt-1">
+                                Incluye los productos de todas las subbases cerradas y conciliadas de esta bodega.
+                            </span>
+                            <span class="block text-xs text-slate-400 mt-1">
+                                ID: #{{ base.pk }}
+                            </span>
+                        </span>
+                    </label>
+                {% endfor %}
+            </div>
+
+            <div class="flex flex-wrap justify-end gap-3 mt-6 pt-5 border-t border-slate-100">
+                <a href="{% url 'inventario:historial_inventarios' %}"
+                   class="px-5 py-3 rounded-lg border border-slate-300 text-slate-700 font-bold text-sm">
+                    Cancelar
+                </a>
+
+                <button type="submit"
+                        class="inline-flex items-center gap-2 px-5 py-3 rounded-lg bg-violet-600 hover:bg-violet-700 text-white font-bold text-sm shadow-sm">
+                    <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+                    Generar Excel estadístico
+                </button>
+            </div>
+        {% else %}
+            <div class="text-center py-12">
+                <i data-lucide="clipboard-list"
+                   class="w-12 h-12 mx-auto text-slate-300 mb-3"></i>
+                <h2 class="font-bold text-slate-700">
+                    No hay bases elegibles
+                </h2>
+                <p class="text-sm text-slate-500 mt-2">
+                    Para generar la estadística, todas las subbases de cada bodega deben estar cerradas y conciliadas, con su historial completo. La bodega principal también debe estar cerrada.
+                </p>
+            </div>
+        {% endif %}
+    </form>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const seleccionarTodas = document.getElementById("seleccionarTodas");
+    const checks = document.querySelectorAll(".check-base");
+
+    if (!seleccionarTodas) return;
+
+    seleccionarTodas.addEventListener("change", function () {
+        checks.forEach(function (check) {
+            check.checked = seleccionarTodas.checked;
+        });
+    });
+
+    checks.forEach(function (check) {
+        check.addEventListener("change", function () {
+            seleccionarTodas.checked = (
+                checks.length > 0 &&
+                Array.from(checks).every(function (item) {
+                    return item.checked;
+                })
+            );
+        });
+    });
+});
+</script>
+
+{% endblock %}

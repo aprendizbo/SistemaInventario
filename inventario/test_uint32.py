@@ -127,3 +127,96 @@ class DesbordamientoEscaneoTests(TestCase):
 
         datos = respuesta.json()
         self.assertIn('máximo permitido', datos['message'])
+
+
+    def test_busca_producto_por_referencia_sin_codigo_barras(self):
+        self.base_producto.codigo_barras = None
+        self.base_producto.numero_articulo = 'REF-001'
+        self.base_producto.save(
+            update_fields=['codigo_barras', 'numero_articulo']
+        )
+
+        respuesta = self.enviar_escaneo('REF-001')
+
+        self.assertEqual(respuesta.status_code, 200)
+        datos = respuesta.json()
+        self.assertEqual(datos['status'], 'ok')
+        self.assertEqual(datos['tipo'], 'conteo')
+        self.assertEqual(datos['cantidad'], 1)
+
+        self.assertTrue(
+            ConteoDetalle.objects.filter(
+                sesion=self.sesion,
+                base_producto=self.base_producto,
+                cantidad=1,
+            ).exists()
+        )
+        self.assertEqual(Novedad.objects.count(), 0)
+
+        self.base_producto.refresh_from_db()
+        self.assertIsNone(self.base_producto.codigo_barras)
+
+    def test_prioriza_codigo_barras_sobre_referencia(self):
+        otro_producto = Producto.objects.create(
+            codigo_barras='770000000002',
+            descripcion='Segundo producto de prueba',
+            stock_teorico=5,
+        )
+
+        otro_base_producto = BaseProducto.objects.create(
+            subbase=self.subbase,
+            producto=otro_producto,
+            codigo_barras='770000000002',
+            numero_articulo=self.producto.codigo_barras,
+            descripcion=otro_producto.descripcion,
+            stock_teorico=5,
+        )
+
+        respuesta = self.enviar_escaneo(self.producto.codigo_barras)
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(respuesta.json()['status'], 'ok')
+
+        self.assertTrue(
+            ConteoDetalle.objects.filter(
+                sesion=self.sesion,
+                base_producto=self.base_producto,
+                cantidad=1,
+            ).exists()
+        )
+        self.assertFalse(
+            ConteoDetalle.objects.filter(
+                sesion=self.sesion,
+                base_producto=otro_base_producto,
+            ).exists()
+        )
+        self.assertEqual(Novedad.objects.count(), 0)
+
+    def test_rechaza_referencia_duplicada_sin_contar_ni_crear_novedad(self):
+        self.base_producto.codigo_barras = None
+        self.base_producto.numero_articulo = 'REF-DUP'
+        self.base_producto.save(
+            update_fields=['codigo_barras', 'numero_articulo']
+        )
+
+        otro_producto = Producto.objects.create(
+            codigo_barras='770000000003',
+            descripcion='Tercer producto de prueba',
+            stock_teorico=3,
+        )
+
+        BaseProducto.objects.create(
+            subbase=self.subbase,
+            producto=otro_producto,
+            codigo_barras='770000000003',
+            numero_articulo='REF-DUP',
+            descripcion=otro_producto.descripcion,
+            stock_teorico=3,
+        )
+
+        respuesta = self.enviar_escaneo('REF-DUP')
+
+        self.assertEqual(respuesta.status_code, 400)
+        self.assertEqual(respuesta.json()['status'], 'error')
+        self.assertEqual(ConteoDetalle.objects.count(), 0)
+        self.assertEqual(Novedad.objects.count(), 0)

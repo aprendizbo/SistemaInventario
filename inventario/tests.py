@@ -127,12 +127,18 @@ class BaseInventarioTests(TestCase):
             with transaction.atomic():
                 BaseProducto.objects.create(**datos)
 
-    def test_permite_mismo_codigo_en_subbases_diferentes(self):
-        segunda_subbase = SubBaseInventario.objects.create(
-            base_principal=self.base,
-            nombre='Segunda subbase',
+    def test_permite_mismo_codigo_en_bodegas_diferentes(self):
+        segunda_base = BaseInventario.objects.create(
+            nombre='Segunda bodega de prueba',
             creado_por=self.usuario,
         )
+
+        segunda_subbase = SubBaseInventario.objects.create(
+            base_principal=segunda_base,
+            nombre='Subbase de segunda bodega',
+            creado_por=self.usuario,
+        )
+
         BaseProducto.objects.create(
             subbase=self.subbase,
             producto=self.producto,
@@ -140,6 +146,7 @@ class BaseInventarioTests(TestCase):
             descripcion='Producto de prueba',
             stock_teorico=20,
         )
+
         BaseProducto.objects.create(
             subbase=segunda_subbase,
             producto=self.producto,
@@ -147,6 +154,7 @@ class BaseInventarioTests(TestCase):
             descripcion='Producto de prueba',
             stock_teorico=20,
         )
+
         self.assertEqual(
             BaseProducto.objects.filter(
                 codigo_barras='770456'
@@ -154,6 +162,10 @@ class BaseInventarioTests(TestCase):
             2,
         )
 
+        self.assertNotEqual(
+            self.subbase.base_principal_id,
+            segunda_subbase.base_principal_id,
+        )
     def test_no_permite_mismo_codigo_en_una_subbase_con_productos_distintos(self):
         segundo_producto = Producto.objects.create(
             codigo_barras='770999',

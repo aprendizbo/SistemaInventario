@@ -126,6 +126,13 @@ def crear_subbase(request):
         )
         return redirect('inventario:bases_productos')
 
+    if base.creado_por_id != request.user.pk:
+        messages.error(
+            request,
+            'No tienes permiso para crear sub-bases en esta base principal.',
+        )
+        return redirect('inventario:bases_productos')
+
     if base.estado != 'ACTIVA' or base.fecha_cierre is not None:
         messages.error(
             request,
@@ -168,6 +175,13 @@ def crear_subbase(request):
                 .select_for_update()
                 .get(pk=base.pk)
             )
+
+            if base.creado_por_id != request.user.pk:
+                messages.error(
+                    request,
+                    'No tienes permiso para crear sub-bases en esta base principal.',
+                )
+                return redirect('inventario:bases_productos')
 
             # 2. Revalidar el estado después de adquirir el bloqueo.
             if base.estado != 'ACTIVA' or base.fecha_cierre is not None:

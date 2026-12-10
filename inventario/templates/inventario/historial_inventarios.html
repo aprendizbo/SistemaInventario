@@ -26,6 +26,14 @@
             <i data-lucide="lock" class="w-4 h-4 inline mr-1"></i>
             Este módulo es exclusivamente de consulta. Los registros históricos no se pueden modificar ni eliminar.
         </div>
+
+        <div class="mt-4 flex justify-end">
+            <a href="{% url 'inventario:seleccionar_bases_estadistica' %}"
+               class="inline-flex items-center gap-2 bg-violet-600 hover:bg-violet-700 text-white px-4 py-3 rounded-lg font-bold shadow-sm transition">
+                <i data-lucide="chart-column" class="w-4 h-4"></i>
+                Generar estadística
+            </a>
+        </div>
     </div>
 
     <!-- BASES CERRADAS -->

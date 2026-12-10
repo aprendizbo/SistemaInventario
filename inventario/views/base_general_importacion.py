@@ -87,10 +87,22 @@ def importar_base_general(request):
         messages.success(
             request,
             (
-                'Importación del Catálogo General completada. '
+                'Archivo subido con éxito. Importación del Catálogo General completada. '
                 f'Productos nuevos: {creados}. '
                 f'Productos actualizados: {actualizados}.'
             )
+        )
+
+    except PermissionError as error:
+        messages.error(
+            request,
+            str(error)
+        )
+
+    except ValueError as error:
+        messages.error(
+            request,
+            f'No se pudo importar el Catálogo General: {error}'
         )
 
     except IntegrityError as error:
