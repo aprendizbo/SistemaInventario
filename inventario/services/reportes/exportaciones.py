@@ -878,36 +878,17 @@ def generar_excel_diario(sesion):
         for columna in range(1, 10):
             hoja.cell(fila, columna).value = None
 
-    # Calcular diferencias y valores directamente.
-    # Los faltantes tienen valor negativo y los sobrantes positivo.
-    total_faltantes_unidades = 0
-    total_faltantes_valor = 0
-    total_sobrantes_unidades = 0
-    total_sobrantes_valor = 0
-
+    # Escribir los datos base y las formulas de diferencias.
+    # Los faltantes conservan el signo negativo en su valor.
     for fila, conteo in enumerate(conteos, start=fila_inicio):
         producto = conteo.base_producto
-
-        existencias = producto.stock_teorico or 0
-        fisico = conteo.cantidad or 0
-        costo = producto.precio_articulo or 0
-
-        faltantes = max(existencias - fisico, 0)
-        valor_faltantes = -(faltantes * costo)
-
-        sobrantes = max(fisico - existencias, 0)
-        valor_sobrantes = sobrantes * costo
 
         valores = [
             producto.numero_articulo or "",
             producto.descripcion or "",
-            existencias,
-            fisico,
-            costo,
-            faltantes,
-            valor_faltantes,
-            sobrantes,
-            valor_sobrantes,
+            producto.stock_teorico or 0,
+            conteo.cantidad or 0,
+            producto.precio_articulo or 0,
         ]
 
         for columna, valor in enumerate(valores, start=1):
@@ -917,22 +898,30 @@ def generar_excel_diario(sesion):
                 value=valor,
             )
 
-        total_faltantes_unidades += faltantes
-        total_faltantes_valor += valor_faltantes
-        total_sobrantes_unidades += sobrantes
-        total_sobrantes_valor += valor_sobrantes
+        hoja.cell(fila, 6, f"=MAX(C{fila}-D{fila},0)")
+        hoja.cell(fila, 7, f"=-F{fila}*E{fila}")
+        hoja.cell(fila, 8, f"=MAX(D{fila}-C{fila},0)")
+        hoja.cell(fila, 9, f"=H{fila}*E{fila}")
 
-    # Guardar totales como valores num?ricos, no como f?rmulas.
-    hoja.cell(fila_totales, 6, total_faltantes_unidades)
-    hoja.cell(fila_totales, 7, total_faltantes_valor)
-    hoja.cell(fila_totales, 8, total_sobrantes_unidades)
-    hoja.cell(fila_totales, 9, total_sobrantes_valor)
+    # Los totales se calculan con formulas y se adaptan
+    # a la cantidad de productos de la sesion.
+    for columna, letra in enumerate(("F", "G", "H", "I"), start=6):
+        hoja.cell(
+            fila_totales,
+            columna,
+            f"=SUM({letra}{fila_inicio}:{letra}{ultima_fila_detalle})",
+        )
 
     # Mantener la identificacion de la fila de totales.
     hoja.cell(fila_totales, 2, "TOTAL DIFERENCIAS")
 
     # Area de impresion: incluye observaciones y firmas.
     hoja.print_area = f"A1:I{36 + filas_extra}"
+
+    # Solicitar a Excel el rec?lculo de las formulas al abrir.
+    wb.calculation.calcMode = "auto"
+    wb.calculation.fullCalcOnLoad = True
+    wb.calculation.forceFullCalc = True
 
     buffer = BytesIO()
     wb.save(buffer)

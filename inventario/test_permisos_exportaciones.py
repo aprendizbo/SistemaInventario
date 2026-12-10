@@ -250,7 +250,7 @@ class PermisosExportacionesTests(TestCase):
 
         libro = load_workbook(
             BytesIO(respuesta.content),
-            data_only=True,
+            data_only=False,
         )
         hoja = libro.active
 
@@ -301,34 +301,65 @@ class PermisosExportacionesTests(TestCase):
         }
         self.assertNotIn("REF-770000000101", referencias)
 
-        # Registro con sobrantes: existencias 10, f?sico 12.
+        # Registro con sobrantes: existencias 10, fisico 12.
         fila_sobrante = filas["REF-770000000102"]
 
         self.assertEqual(hoja.cell(fila_sobrante, 3).value, 10)
         self.assertEqual(hoja.cell(fila_sobrante, 4).value, 12)
         self.assertEqual(hoja.cell(fila_sobrante, 5).value, 125.5)
-        self.assertEqual(hoja.cell(fila_sobrante, 6).value, 0)
-        self.assertEqual(hoja.cell(fila_sobrante, 7).value, 0)
-        self.assertEqual(hoja.cell(fila_sobrante, 8).value, 2)
-        self.assertEqual(hoja.cell(fila_sobrante, 9).value, 251)
 
-        # Registro con faltantes: existencias 10, f?sico 7.
+        self.assertEqual(
+            hoja.cell(fila_sobrante, 6).value,
+            f"=MAX(C{fila_sobrante}-D{fila_sobrante},0)",
+        )
+        self.assertEqual(
+            hoja.cell(fila_sobrante, 7).value,
+            f"=-F{fila_sobrante}*E{fila_sobrante}",
+        )
+        self.assertEqual(
+            hoja.cell(fila_sobrante, 8).value,
+            f"=MAX(D{fila_sobrante}-C{fila_sobrante},0)",
+        )
+        self.assertEqual(
+            hoja.cell(fila_sobrante, 9).value,
+            f"=H{fila_sobrante}*E{fila_sobrante}",
+        )
+
+        # Registro con faltantes: existencias 10, fisico 7.
         fila_faltante = filas["REF-770000000103"]
 
         self.assertEqual(hoja.cell(fila_faltante, 3).value, 10)
         self.assertEqual(hoja.cell(fila_faltante, 4).value, 7)
         self.assertEqual(hoja.cell(fila_faltante, 5).value, 100)
-        self.assertEqual(hoja.cell(fila_faltante, 6).value, 3)
-        self.assertEqual(hoja.cell(fila_faltante, 7).value, -300)
-        self.assertEqual(hoja.cell(fila_faltante, 8).value, 0)
-        self.assertEqual(hoja.cell(fila_faltante, 9).value, 0)
 
-        # Totales de diferencias en la fila original de la plantilla.
+        self.assertEqual(
+            hoja.cell(fila_faltante, 6).value,
+            f"=MAX(C{fila_faltante}-D{fila_faltante},0)",
+        )
+        self.assertEqual(
+            hoja.cell(fila_faltante, 7).value,
+            f"=-F{fila_faltante}*E{fila_faltante}",
+        )
+        self.assertEqual(
+            hoja.cell(fila_faltante, 8).value,
+            f"=MAX(D{fila_faltante}-C{fila_faltante},0)",
+        )
+        self.assertEqual(
+            hoja.cell(fila_faltante, 9).value,
+            f"=H{fila_faltante}*E{fila_faltante}",
+        )
+
+        # Totales mediante formulas sobre las doce filas originales.
         self.assertEqual(hoja["B23"].value, "TOTAL DIFERENCIAS")
-        self.assertEqual(hoja["F23"].value, 3)
-        self.assertEqual(hoja["G23"].value, -300)
-        self.assertEqual(hoja["H23"].value, 2)
-        self.assertEqual(hoja["I23"].value, 251)
+        self.assertEqual(hoja["F23"].value, "=SUM(F11:F22)")
+        self.assertEqual(hoja["G23"].value, "=SUM(G11:G22)")
+        self.assertEqual(hoja["H23"].value, "=SUM(H11:H22)")
+        self.assertEqual(hoja["I23"].value, "=SUM(I11:I22)")
+
+        # Excel debe recalcular las formulas al abrir el archivo.
+        self.assertEqual(libro.calculation.calcMode, "auto")
+        self.assertTrue(libro.calculation.fullCalcOnLoad)
+        self.assertTrue(libro.calculation.forceFullCalc)
 
         # Se conservan observaciones, firmas y combinaciones originales.
         self.assertEqual(hoja["A26"].value, "OBSERVACIONES Y RECOMENDACIONES")
@@ -398,7 +429,7 @@ class PermisosExportacionesTests(TestCase):
 
         libro = load_workbook(
             BytesIO(respuesta.content),
-            data_only=True,
+            data_only=False,
         )
         hoja = libro.active
 
@@ -416,11 +447,35 @@ class PermisosExportacionesTests(TestCase):
             "REF-770000000212",
         )
 
+        # Las trece filas deben contener formulas de diferencias.
+        for fila in range(11, 24):
+            self.assertEqual(
+                hoja.cell(fila, 6).value,
+                f"=MAX(C{fila}-D{fila},0)",
+            )
+            self.assertEqual(
+                hoja.cell(fila, 7).value,
+                f"=-F{fila}*E{fila}",
+            )
+            self.assertEqual(
+                hoja.cell(fila, 8).value,
+                f"=MAX(D{fila}-C{fila},0)",
+            )
+            self.assertEqual(
+                hoja.cell(fila, 9).value,
+                f"=H{fila}*E{fila}",
+            )
+
+        # Los totales deben incluir las trece filas de productos.
         self.assertEqual(hoja["B24"].value, "TOTAL DIFERENCIAS")
-        self.assertEqual(hoja["F24"].value, 12)
-        self.assertEqual(hoja["G24"].value, -120)
-        self.assertEqual(hoja["H24"].value, 2)
-        self.assertEqual(hoja["I24"].value, 251)
+        self.assertEqual(hoja["F24"].value, "=SUM(F11:F23)")
+        self.assertEqual(hoja["G24"].value, "=SUM(G11:G23)")
+        self.assertEqual(hoja["H24"].value, "=SUM(H11:H23)")
+        self.assertEqual(hoja["I24"].value, "=SUM(I11:I23)")
+
+        self.assertEqual(libro.calculation.calcMode, "auto")
+        self.assertTrue(libro.calculation.fullCalcOnLoad)
+        self.assertTrue(libro.calculation.forceFullCalc)
 
         self.assertEqual(
             hoja["A27"].value,
