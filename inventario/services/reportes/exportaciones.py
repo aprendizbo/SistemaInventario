@@ -898,8 +898,8 @@ def generar_excel_diario(sesion):
                 value=valor,
             )
 
-        hoja.cell(fila, 6, f"=MAX(C{fila}-D{fila},0)")
-        hoja.cell(fila, 7, f"=-F{fila}*E{fila}")
+        hoja.cell(fila, 6, f"=MIN(D{fila}-C{fila},0)")
+        hoja.cell(fila, 7, f"=F{fila}*E{fila}")
         hoja.cell(fila, 8, f"=MAX(D{fila}-C{fila},0)")
         hoja.cell(fila, 9, f"=H{fila}*E{fila}")
 

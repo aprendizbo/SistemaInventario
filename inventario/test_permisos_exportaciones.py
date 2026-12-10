@@ -310,11 +310,11 @@ class PermisosExportacionesTests(TestCase):
 
         self.assertEqual(
             hoja.cell(fila_sobrante, 6).value,
-            f"=MAX(C{fila_sobrante}-D{fila_sobrante},0)",
+            f"=MIN(D{fila_sobrante}-C{fila_sobrante},0)",
         )
         self.assertEqual(
             hoja.cell(fila_sobrante, 7).value,
-            f"=-F{fila_sobrante}*E{fila_sobrante}",
+            f"=F{fila_sobrante}*E{fila_sobrante}",
         )
         self.assertEqual(
             hoja.cell(fila_sobrante, 8).value,
@@ -334,11 +334,11 @@ class PermisosExportacionesTests(TestCase):
 
         self.assertEqual(
             hoja.cell(fila_faltante, 6).value,
-            f"=MAX(C{fila_faltante}-D{fila_faltante},0)",
+            f"=MIN(D{fila_faltante}-C{fila_faltante},0)",
         )
         self.assertEqual(
             hoja.cell(fila_faltante, 7).value,
-            f"=-F{fila_faltante}*E{fila_faltante}",
+            f"=F{fila_faltante}*E{fila_faltante}",
         )
         self.assertEqual(
             hoja.cell(fila_faltante, 8).value,
@@ -451,11 +451,11 @@ class PermisosExportacionesTests(TestCase):
         for fila in range(11, 24):
             self.assertEqual(
                 hoja.cell(fila, 6).value,
-                f"=MAX(C{fila}-D{fila},0)",
+                f"=MIN(D{fila}-C{fila},0)",
             )
             self.assertEqual(
                 hoja.cell(fila, 7).value,
-                f"=-F{fila}*E{fila}",
+                f"=F{fila}*E{fila}",
             )
             self.assertEqual(
                 hoja.cell(fila, 8).value,
